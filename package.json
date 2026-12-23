@@ -1,0 +1,26 @@
+{
+  "name": "mmm-ambience",
+  "version": "0.1.0",
+  "description": "MagicMirror² module with a background, an overlay and a border that belong together",
+  "keywords": [
+    "magicmirror",
+    "module",
+    "seasonal",
+    "christmas",
+    "background",
+    "overlay",
+    "border",
+    "animation"
+  ],
+  "homepage": "https://github.com/elentophanes/MMM-Ambience",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elentophanes/MMM-Ambience.git"
+  },
+  "license": "MIT",
+  "author": "Elentophanes",
+  "main": "MMM-Ambience.js",
+  "scripts": {
+    "test": "node --test test.js test-layer-clock.js"
+  }
+}

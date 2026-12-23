@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Runs the real module without MagicMirror, on a made-up page: just open this file in a browser.
+     Settings can go in the address: ?display=screen&backgroundBrightness=0.7&snowflakes=50&layers=background,border
+     ?only=below or ?only=above leaves out the other copy of the module. The buttons load the page again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MMM-Ambience preview</title>
+<style>
+	/* The parts of MagicMirror's main.css that matter here */
+	:root { --color-text: #999; --color-text-dimmed: #666; --color-text-bright: #fff; }
+	html { overflow: hidden; background: #000; font-size: 20px; }
+	body { margin: 60px; position: absolute; width: calc(100% - 120px); height: calc(100% - 120px); background: #000; color: var(--color-text); font: 400 20px/1.5 "Roboto Condensed", "Arial Narrow", Arial, sans-serif; }
+	.dimmed { color: var(--color-text-dimmed); } .bright { color: var(--color-text-bright); }
+	.region { position: absolute; } .region.fullscreen { inset: -60px; pointer-events: none; }
+	header { text-transform: uppercase; font-size: 15px; border-bottom: 1px solid var(--color-text-dimmed); margin-bottom: 10px; }
+	/* The made-up page */
+	table { width: 380px; border-spacing: 0; font-size: 26px; } td:last-child { text-align: right; }
+	#buttons { position: absolute; bottom: 60px; left: 0; right: 0; text-align: center; pointer-events: auto; }
+	#buttons a { display: inline-block; margin: 4px; padding: 4px 14px; border: 1px solid #777; border-radius: 6px; background: #222; color: #ddd; font-size: 18px; text-decoration: none; text-shadow: none; }
+</style>
+</head>
+<body>
+<div class="region fullscreen below"></div>
+<div class="region" style="left:0;top:0"><div style="font-size:30px">Thursday, 24 December 2026</div><div class="bright" style="font-size:80px;line-height:1">17:42</div></div>
+<div class="region" style="right:0;top:0;text-align:right"><div class="bright" style="font-size:70px;line-height:1">-4°</div>Clear sky<br><span class="dimmed">Feels like -9°</span></div>
+<div class="region" style="left:0;top:22%"><header>Calendar</header><table>
+	<tr><td>Dinner with the family</td><td class="bright">18:30</td></tr><tr><td>Christmas Day</td><td>tomorrow</td></tr><tr class="dimmed"><td>New Year's Eve</td><td>in 7 days</td></tr></table></div>
+<div class="region" style="left:0;top:64%"><header>Forecast</header><table>
+	<tr><td>Fri</td><td><span class="bright">-3°</span> <span class="dimmed">-8°</span></td></tr><tr><td>Sat</td><td><span class="bright">-1°</span> <span class="dimmed">-6°</span></td></tr></table></div>
+<div id="buttons">
+	<a href="?display=mirror">mirror</a><a href="?display=screen">screen</a><a href="?display=screen&layers=background">only the background</a><a href="?display=screen&speedMeter=true">speed meter</a>
+</div>
+<div class="region fullscreen above"></div>
+<script>
+	// Small stand-ins for the parts of MagicMirror that the module uses
+	const Log = console;
+	const Module = { register (name, definition) { this.definition = definition; } };
+	const copies = [];
+	const MM = { getModules: () => copies };
+	const settings = Object.fromEntries([...new URLSearchParams(location.search)].map(([key, value]) => {
+		if (key === "layers") return [key, value.split(",").filter(Boolean)];
+		return [key, ["true", "false"].includes(value) || (value !== "" && !Number.isNaN(Number(value))) ? JSON.parse(value) : value];
+	}));
+	const { only, ...config } = settings;
+	document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "MMM-Ambience.css" }));
+</script>
+<script src="borders-draw.js"></script>
+<script src="backgrounds-draw.js"></script>
+<script src="overlays-draw.js"></script>
+<script src="layer-clock.js"></script>
+<script src="MMM-Ambience.js"></script>
+<script>
+	for (const place of ["below", "above"]) {
+		if (only && only !== place) continue;
+		const copy = Object.assign(Object.create(Module.definition), {
+			name: "MMM-Ambience", data: { position: `fullscreen_${place}` }, file: (name) => name,
+			config: copies.length ? {} : config		// the settings are in one of the two, as in the README
+		});
+		copy.start();
+		const box = document.createElement("div");
+		box.className = "module MMM-Ambience";
+		box.append(copy.getDom());
+		document.querySelector(`.region.${place}`).append(box);
+		copies.push(copy);
+	}
+	for (const copy of copies) copy.notificationReceived("DOM_OBJECTS_CREATED");
+</script>
+</body>
+</html>
