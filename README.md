@@ -12,6 +12,7 @@ the border. If the border is all you want, use
 The Christmas scene comes with the Christmas borders of the calendar, from 1 December to 6 January, or 13 January with a
 Nordic calendar. It stays when another border takes over for a while, such as the lanterns in the evening.
 On 24 and 25 December a sleigh with reindeer crosses the sky every few minutes, behind the text.
+In front of a scene, the starry night has no moon of its own, and its stars stay in the sky.
 
 There are two versions of every scene:
 

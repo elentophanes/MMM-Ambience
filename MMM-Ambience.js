@@ -38,6 +38,7 @@ const Ambience = {
 		christmas: {
 			background: "hills",
 			overlay: "snow",
+			skyline: { screen: 0.57, mirror: 0.85 },	// where the sky ends, as a part of the height
 			seasons: ["garland", "candles", "xmas", "lights", "newyear"],
 			visitor: { name: "sleigh", from: "12-24", to: "12-25" }	// crosses the background now and then
 		},
@@ -118,10 +119,13 @@ const Ambience = {
 	refresh () {
 		if (!this.chooser) return;	// the chooser itself is still starting
 		const scene = this.scenes[this.sceneName()], border = this.chooser.wanted();
+		// The starry border has its own sky. In front of a scene it is cut off at the skyline
+		const hasBackground = Boolean(scene.background) && this.parts.some((part) => part.layers.background);
+		const skyline = border.border === "stars" && hasBackground ? scene.skyline[this.settings.display] : null;
 		const wanted = {
 			background: scene.background && { key: scene.background, name: scene.background },
 			overlay: scene.overlay && { key: scene.overlay, name: scene.overlay },
-			border: border.border !== "none" && { key: this.chooser.key(border), name: border.border, border }
+			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
 		for (const part of this.parts) part.changeLayers(wanted);
 		this.sendVisitor();
@@ -352,11 +356,12 @@ Module.register("MMM-Ambience", {
 		}];
 	},
 
-	border ({ name, border }) {
+	border ({ name, border, skyline }) {
 		const { width, height } = this.size, { chooser } = Ambience;
 		const still = this.newLayerCanvas("border", 1);
 		const context = this.newLayerCanvas("border", Ambience.settings.renderScale);
 		const painter = createBorder(name, still, width, height, chooser.options(border));
+		if (skyline) this.keepInSky(still, context, height * skyline);
 		const band = 110;	// nothing is drawn further from the edge, so only this part needs clearing
 		let begin = null;
 		return [painter.fps, (time) => {
@@ -367,6 +372,24 @@ Module.register("MMM-Ambience", {
 			context.clearRect(width - band, band, band, height - 2 * band);
 			painter.draw(context, time, chooser.state(border, time - begin));
 		}];
+	},
+
+	// For the starry border: nothing below the skyline, and without its moon, because many mirrors already show the real one.
+	// Done here and not in borders-draw.js, which MMM-SeasonalBorders uses too
+	keepInSky (still, moving, bottom) {
+		const { width, height } = this.size;
+		const fade = still.createLinearGradient(0, bottom * 0.85, 0, bottom);
+		fade.addColorStop(0, "rgba(0,0,0,0)");
+		fade.addColorStop(1, "#000");
+		still.save();
+		still.globalCompositeOperation = "destination-out";	// erases instead of painting
+		still.fillStyle = fade;
+		still.fillRect(0, bottom * 0.85, width, height);
+		still.restore();
+		moving.beginPath();
+		moving.rect(0, 0, width, bottom);
+		moving.rect(width - 110, 14, 96, 96);	// the moon with its glow. "evenodd" makes this a hole
+		moving.clip("evenodd");
 	},
 
 	// MagicMirror calls these when the module is hidden and shown
