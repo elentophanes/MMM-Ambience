@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.5.1 (2026-12-23)
+
+Nothing changes on the mirror. This version follows the rules of MagicMirror's module check: sections for installing,
+configuring and updating in the README, a picture, this changelog, ESLint and Dependabot.
+
+## 0.5.0 (2026-12-23)
+
+- Three new scenes: spring, summer and autumn, each with a day, a dusk and a night
+- New overlays: falling petals and leaves
+- Backgrounds and overlays have their own dates, and their own messages: `AMBIENCE_BACKGROUND_SET` and `AMBIENCE_OVERLAY_SET`
+- In front of these scenes the fireflies wait for the dusk
+
+## 0.4.0 (2026-12-23)
+
+- New scene: winter, a frozen lake with a day, a dusk and a night
+- New setting `light`
+
+## 0.3.1 (2026-12-23)
+
+- The starry night stays in the sky of a scene, without a moon of its own
+
+## 0.3.0 (2026-12-23)
+
+- A sleigh crosses the sky on 24 and 25 December
+- New setting `visitorMinutes`
+
+## 0.2.1 (2026-12-23)
+
+- The borders and the Christmas scene follow the calendar
+
+## 0.1.1 (2026-12-23)
+
+- No drawn moon. The README tells how to turn on graphics acceleration
+
+## 0.1.0 (2026-12-23)
+
+First version, with the Christmas scene.

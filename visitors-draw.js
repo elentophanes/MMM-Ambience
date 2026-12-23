@@ -1,3 +1,4 @@
+/* global TAU, newCanvas */
 /* Draws the visitors: something small that crosses the background now and then, behind the text.
 
    createVisitor(name, W, H, { display }) returns { canvas, fps, draw(age) }. The canvas is only as big as the visitor, and
@@ -122,3 +123,6 @@ function createVisitor(name, W, H, { display = "mirror", toLeft = Math.random() 
 
 	return { sleigh: makeSleigh }[name]();
 }
+
+// Used by another file on the page. This line is for tools that load the file with require()
+if (typeof module !== "undefined") module.exports = createVisitor;

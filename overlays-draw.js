@@ -1,3 +1,4 @@
+/* global TAU, seeded, newCanvas */
 /* Draws the overlays, in front of the text.
 
    createOverlay(name, W, H, { count }) returns { fps, draw(c, t) }. t is the time in seconds, and the canvas is empty.
@@ -85,3 +86,6 @@ function createOverlay(name, W, H, { count = 100 } = {}) {
 		leaves: () => makeFalling(["#d9963a", "#b9502b", "#e2b454", "#9c3a2c"], 17, 34, 32, 72)
 	}[name]();
 }
+
+// Used by another file on the page. This line is for tools that load the file with require()
+if (typeof module !== "undefined") module.exports = createOverlay;

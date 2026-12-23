@@ -32,10 +32,19 @@ There are two versions of every scene:
 - `"mirror"`: light on black, with the scene along the bottom, so a mirror keeps reflecting.
 - `"screen"`: the full picture, for a display without a mirror in front of it.
 
-## Using it
+![The five scenes: Christmas, winter, spring, summer and autumn](screenshot.png)
 
-Put the module in the `modules` folder of MagicMirror, and add it to `config/config.js` **twice**: once behind the other
-modules, and once in front of them. The settings go in one of the two.
+## Installation
+
+```bash
+cd ~/MagicMirror/modules
+git clone https://github.com/elentophanes/MMM-Ambience
+```
+
+## Configuration
+
+Add the module to `config/config.js` **twice**: once behind the other modules, and once in front of them. The settings go in
+one of the two. Then restart MagicMirror.
 
 ```js
 {
@@ -55,6 +64,17 @@ modules, and once in front of them. The settings go in one of the two.
 
 If you use MMM-SeasonalBorders or MMM-OverlayEffects, set `disabled: true` on them, or you get two borders and double snow.
 With a module that switches pages, show both entries on every page.
+
+On a Raspberry Pi, also [turn on graphics acceleration](#on-a-raspberry-pi-turn-on-graphics-acceleration).
+
+## Update
+
+```bash
+cd ~/MagicMirror/modules/MMM-Ambience
+git pull
+```
+
+Then restart MagicMirror.
 
 ## Settings
 
@@ -145,6 +165,14 @@ body.ambience-screen {
 ## Trying it without MagicMirror
 
 Open `preview.html` in a browser. Settings can go in the address, such as `preview.html?display=screen&testDate=2026-12-20`.
+
+## Developer commands
+
+The module itself needs no packages. To check the code with ESLint, run `npm install` once.
+
+- `node --run test`: run the tests
+- `node --run lint`: check the code
+- `node --run lint:fix`: fix what can be fixed automatically
 
 ## License
 

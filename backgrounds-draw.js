@@ -1,3 +1,4 @@
+/* global TAU, seeded, newCanvas, makeLake, makeSeason */
 /* Draws the backgrounds, behind the text.
 
    createBackground(name, still, W, H, { display, light }) paints the canvas "still" once, and returns { fps, draw(t) } for the
@@ -163,3 +164,6 @@ function createBackground(name, still, W, H, { display = "mirror", light = "nigh
 	const season = () => makeSeason(still, W, H, name, { isMirror, light });
 	return { hills: makeHills, lake: () => makeLake(still, W, H, { isMirror, light }), spring: season, summer: season, autumn: season }[name]();
 }
+
+// Used by another file on the page. This line is for tools that load the file with require()
+if (typeof module !== "undefined") module.exports = createBackground;

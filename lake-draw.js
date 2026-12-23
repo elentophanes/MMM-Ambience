@@ -1,3 +1,4 @@
+/* global TAU, seeded, newCanvas */
 /* The background "lake": a frozen lake in winter, in the light of the day, the dusk or the night.
 
    makeLake(still, W, H, { isMirror, light }) works like createBackground() in backgrounds-draw.js, which calls it.
@@ -250,3 +251,6 @@ function makeLake(still, W, H, { isMirror = false, light = "night" } = {}) {
 		}
 	} };
 }
+
+// Used by another file on the page. This line is for tools that load the file with require()
+if (typeof module !== "undefined") module.exports = makeLake;

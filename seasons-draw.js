@@ -1,3 +1,4 @@
+/* global TAU, clamp, seeded, newCanvas */
 /* The backgrounds "spring", "summer" and "autumn", in the light of the day, the dusk or the night.
 
    makeSeason(still, W, H, season, { isMirror, light }) works like createBackground() in backgrounds-draw.js, which calls it.
@@ -162,7 +163,7 @@ function paintSeason(page, W, H, U, season, light, isBare) {
 
 	/* ---------- Summer: islands in the sea ---------- */
 	function summer() {
-		const S = H * .642, sky = SEASON_SKY[season][light];
+		const S = H * .642;
 		const sea = isDay ? ["#7fa9b3", "#3f7f98", "#235a78", "#1a4662"] : isNight ? ["#5a657f", "#2c4468", "#172b4e", "#0f1e3a"] : ["#d19377", "#8a5f80", "#463f73", "#242a56"];
 		tinted(() => {		// islands far away
 			for (const [x0, x1, h] of [[-.05, .34, 17], [.5, .72, 11], [.8, 1.06, 20]]) {
@@ -348,3 +349,6 @@ function makeSeason(still, W, H, season, { isMirror = false, light = "night" } =
 		}
 	} };
 }
+
+// Used by another file on the page. This line is for tools that load the file with require()
+if (typeof module !== "undefined") module.exports = makeSeason;
