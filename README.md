@@ -11,6 +11,7 @@ the border. If the border is all you want, use
 
 The Christmas scene comes with the Christmas borders of the calendar, from 1 December to 6 January, or 13 January with a
 Nordic calendar. It stays when another border takes over for a while, such as the lanterns in the evening.
+On 24 and 25 December a sleigh with reindeer crosses the sky every few minutes, behind the text.
 
 There are two versions of every scene:
 
@@ -51,6 +52,7 @@ With a module that switches pages, show both entries on every page.
 | `backgroundBrightness` | `1` | 0 to 1 |
 | `borderBrightness` | `1` | 0 to 1 |
 | `snowflakes` | `100` | Fewer is lighter |
+| `visitorMinutes` | `4` | How often the sleigh comes by, on 24 and 25 December. `0` = never |
 | `renderScale` | `0.75` | 0.25 to 1, for the moving parts. Lower is lighter but softer |
 | `maxFps` | `30` | Pictures a second, for the fastest layer |
 | `fadeTime` | `1500` | Milliseconds, when something appears or disappears |

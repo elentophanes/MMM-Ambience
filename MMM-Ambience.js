@@ -1,4 +1,4 @@
-/* global LayerClock, BorderChooser, createBackground, createOverlay, createBorder, MM */
+/* global LayerClock, BordersCalendar, BorderChooser, createBackground, createVisitor, createOverlay, createBorder, MM */
 /* MMM-Ambience: a background, an overlay and a border that belong together, and follow the calendar.
 
    The module is in the config twice: at fullscreen_below for the background, and at fullscreen_above for the overlay and
@@ -12,6 +12,7 @@ const Ambience = {
 		backgroundBrightness: 1,	// 0 to 1
 		borderBrightness: 1,	// 0 to 1
 		snowflakes: 100,
+		visitorMinutes: 4,	// how often the sleigh comes by, on 24 and 25 December. 0 = never
 		renderScale: 0.75,	// 0.25 to 1, for the moving parts. Lower is lighter but softer
 		maxFps: 30,
 		fadeTime: 1500,	// ms, when something appears or disappears
@@ -34,7 +35,12 @@ const Ambience = {
 	},
 	// seasons: the scene comes with these borders of the calendar. It stays when a daily border or the train takes over
 	scenes: {
-		christmas: { background: "hills", overlay: "snow", seasons: ["garland", "candles", "xmas", "lights", "newyear"] },
+		christmas: {
+			background: "hills",
+			overlay: "snow",
+			seasons: ["garland", "candles", "xmas", "lights", "newyear"],
+			visitor: { name: "sleigh", from: "12-24", to: "12-25" }	// crosses the background now and then
+		},
 		none: { seasons: [] }
 	},
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
@@ -43,6 +49,7 @@ const Ambience = {
 	clock: null,
 	chooser: null,
 	sceneOverride: null,	// set by a notification
+	lastVisit: null,
 
 	// The settings of both copies together, with mistakes replaced by the defaults
 	readSettings () {
@@ -60,6 +67,7 @@ const Ambience = {
 		check("backgroundBrightness", between(0, 1), "a number from 0 to 1");
 		check("borderBrightness", between(0, 1), "a number from 0 to 1");
 		check("snowflakes", between(0, 1000), "a number from 0 to 1000");
+		check("visitorMinutes", between(0, 1440), "a number of minutes, up to 1440");
 		check("renderScale", between(0.25, 1), "a number from 0.25 to 1");
 		check("maxFps", between(1, 60), "a number from 1 to 60");
 		check("fadeTime", between(0, 60000), "a number of milliseconds, up to 60000");
@@ -72,7 +80,7 @@ const Ambience = {
 		this.settings = this.readSettings();
 		this.clock = new LayerClock({ maxFps: this.settings.maxFps, onError: (name, error) => {
 			Log.error(`[MMM-Ambience] The ${name} failed and is switched off until the next change:`, error);
-			for (const part of this.parts) part.clear(name);
+			for (const part of this.parts) name === "visitor" ? part.endVisit() : part.clear(name);
 		} });
 		this.chooser = new BorderChooser(this.settings, {
 			log: { info: (text) => Log.info(`[MMM-Ambience] ${text}`), error: (text) => Log.error(`[MMM-Ambience] ${text}`) },
@@ -116,6 +124,16 @@ const Ambience = {
 			border: border.border !== "none" && { key: this.chooser.key(border), name: border.border, border }
 		};
 		for (const part of this.parts) part.changeLayers(wanted);
+		this.sendVisitor();
+	},
+
+	// Is it time for a visitor? Looked at every minute, and shortly after the background appears
+	sendVisitor () {
+		const { visitor } = this.scenes[this.sceneName()], { visitorMinutes } = this.settings;
+		if (!visitor || !visitorMinutes || !BordersCalendar.fits(visitor, this.chooser.now())) return;
+		// 5 seconds of slack, because the timer isn't exact
+		if (this.lastVisit !== null && performance.now() - this.lastVisit < visitorMinutes * 60000 - 5000) return;
+		if (this.parts.some((part) => part.startVisit(visitor.name))) this.lastVisit = performance.now();
 	},
 
 	// Every message reaches both copies. Only the first one passes it on
@@ -155,7 +173,7 @@ Module.register("MMM-Ambience", {
 	defaults: {},	// see Ambience.defaults. Here they would hide which copy has a setting
 
 	getScripts () {
-		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "backgrounds-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
+		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
 	},
 
 	getStyles () {
@@ -165,6 +183,7 @@ Module.register("MMM-Ambience", {
 	start () {
 		this.layers = {};	// for each layer: { box, wanted, painter, timer }
 		this.paused = false;
+		this.visitor = null;	// the canvas of a visitor, while it is on the screen
 		if (!Object.hasOwn(Ambience.places, this.data.position)) {
 			Log.error(`[MMM-Ambience] Can't be used at position "${this.data.position}". Use fullscreen_below and fullscreen_above.`);
 			return;
@@ -231,7 +250,10 @@ Module.register("MMM-Ambience", {
 			this.clear(name);
 			return;
 		}
-		if (name === "background") this.setTextColours(true);
+		if (name === "background") {
+			this.setTextColours(true);
+			setTimeout(() => Ambience.sendVisitor(), Ambience.settings.fadeTime + 5000);
+		}
 		this.showLabel(name);
 		layer.box.style.opacity = name === "border" ? Ambience.settings.borderBrightness : 1;
 		if (!this.paused) Ambience.clock.add(name, ...layer.painter);
@@ -249,9 +271,34 @@ Module.register("MMM-Ambience", {
 		const layer = this.layers[name];
 		if (!layer) return;
 		if (Ambience.clock.layers.has(name)) Ambience.clock.remove(name);
+		if (name === "background") this.endVisit();
 		layer.box.replaceChildren();
 		layer.painter = null;
 		if (name === "background") this.setTextColours(false);
+	},
+
+	// Let a visitor cross the background. Returns false if that can't be now
+	startVisit (name) {
+		const layer = this.layers.background;
+		if (!layer?.painter || this.paused || this.visitor) return false;
+		const { width, height } = this.size;
+		const { canvas, fps, draw } = createVisitor(name, width, height, { display: Ambience.settings.display });
+		this.visitor = canvas;
+		layer.box.append(canvas);
+		let begin = null;
+		const step = (time) => {
+			begin ??= time;
+			if (!draw(time - begin)) this.endVisit();
+		};
+		Ambience.clock.add("visitor", fps, step);
+		return true;
+	},
+
+	endVisit () {
+		if (!this.visitor) return;
+		this.visitor.remove();
+		this.visitor = null;
+		Ambience.clock.remove("visitor");
 	},
 
 	// MagicMirror's greys are made for black. On a coloured background they need to be lighter
@@ -326,6 +373,7 @@ Module.register("MMM-Ambience", {
 	suspend () {
 		this.paused = true;
 		if (!Ambience.clock) return;
+		this.endVisit();
 		for (const [name, { painter }] of Object.entries(this.layers)) if (painter) Ambience.clock.remove(name);
 	},
 
