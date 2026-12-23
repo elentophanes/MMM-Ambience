@@ -14,7 +14,7 @@ const Ambience = {
 		renderScale: 0.75,	// 0.25 to 1, for the moving parts. Lower is lighter but softer
 		maxFps: 30,
 		fadeTime: 1500,	// ms, when the scene appears
-		speedMeter: false	// shows how fast it runs, and writes it to the log every minute
+		speedMeter: false	// shows how fast it runs
 	},
 	scenes: {
 		christmas: { background: "hills", overlay: "snow", border: "xmas" }
@@ -73,12 +73,9 @@ const Ambience = {
 		const meter = document.createElement("div");
 		meter.className = "ambience-meter";
 		document.body.append(meter);
-		let turn = 0;
 		setInterval(() => {
 			const { layers, screen, longest } = this.clock.measure();
-			const text = [...Object.entries(layers).map(([name, { fps, wanted }]) => `${name} ${fps.toFixed(1)}/${wanted.toFixed(0)}`), `screen ${screen.toFixed(1)}`, `longest ${longest.toFixed(0)} ms`].join("  ");
-			meter.textContent = text;
-			if (turn++ % 12 === 0) Log.info(`[MMM-Ambience] Per second, now/wanted: ${text}`);
+			meter.textContent = [...Object.entries(layers).map(([name, { fps, wanted }]) => `${name} ${fps.toFixed(1)}/${wanted.toFixed(0)}`), `screen ${screen.toFixed(1)}`, `longest ${longest.toFixed(0)} ms`].join("  ");
 		}, 5000);
 	}
 };

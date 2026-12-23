@@ -46,7 +46,29 @@ With a module that switches pages, show both entries on every page.
 | `renderScale` | `0.75` | 0.25 to 1, for the moving parts. Lower is lighter but softer |
 | `maxFps` | `30` | Pictures a second, for the fastest layer |
 | `fadeTime` | `1500` | Milliseconds, when the scene appears |
-| `speedMeter` | `false` | Shows how many pictures a second each layer gets, and how many it wants. Also in the log, every minute |
+| `speedMeter` | `false` | Shows at the top how many pictures a second each layer gets, and how many it wants |
+
+## On a Raspberry Pi: turn on graphics acceleration
+
+MagicMirror turns off the graphics chip by default, and then this module is too heavy for a Raspberry Pi 4. Measured on
+one, with a screen of 1080 x 1920, MagicMirror 2.38.0 and about 25 other modules:
+
+| Graphics acceleration | Pictures a second |
+|---|---|
+| Off, the default | 8 |
+| On | 30, the maximum |
+
+To turn it on, start MagicMirror with `ELECTRON_ENABLE_GPU=1`. With pm2, where `MagicMirror` is the name in your pm2 list:
+
+```bash
+ELECTRON_ENABLE_GPU=1 pm2 restart MagicMirror --update-env
+```
+
+If it runs well, `pm2 save` keeps it that way after a reboot. If the screen stays black or flickers, do the same with `0`.
+
+Judge the speed on the screen itself, a few minutes after the start. Looking through VNC can make it slower.
+
+## Text colours
 
 With `"screen"`, MagicMirror's grey text becomes lighter and gets a soft shadow, or it would get lost on the background.
 To choose your own colours, put this in `custom.css`:

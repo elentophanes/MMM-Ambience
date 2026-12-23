@@ -29,14 +29,7 @@ function createBackground(name, still, W, H, { display = "mirror" } = {}) {
 				c.beginPath(); c.arc(rnd() * W, y, r, 0, TAU); c.fill();
 			}
 			c.globalAlpha = 1;
-			// The moon, with a wide soft glow
-			const mx = W * .73, my = H * .43, r = 44 * U;
-			const glow = c.createRadialGradient(mx, my, r * .8, mx, my, r * 7);
-			glow.addColorStop(0, "rgba(190,212,250,.30)"); glow.addColorStop(.3, "rgba(150,185,240,.10)"); glow.addColorStop(1, "rgba(150,185,240,0)");
-			c.fillStyle = glow; c.fillRect(mx - r * 7, my - r * 7, r * 14, r * 14);
-			c.fillStyle = "#dfe6ee"; c.beginPath(); c.arc(mx, my, r, 0, TAU); c.fill();
-			c.fillStyle = "rgba(150,165,190,.35)";
-			for (const [x, y, s] of [[-.35, -.2, .24], [.25, -.4, .15], [.2, .25, .3], [-.3, .45, .14]]) { c.beginPath(); c.arc(mx + x * r, my + y * r, s * r, 0, TAU); c.fill(); }
+			// No moon: the real one has a phase, and many mirrors already show it
 		}
 		// Bright stars that twinkle. On a mirror only a few, along the top
 		for (let i = 0; i < (isMirror ? 14 : 26); i++) {
