@@ -6,7 +6,8 @@
 
 const Ambience = {
 	defaults: {
-		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", or "none"
+		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter" or "none"
+		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Only for scenes that have them
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
 		layers: ["background", "overlay", "border"],	// leave one out to turn it off
 		backgroundBrightness: 1,	// 0 to 1
@@ -42,6 +43,14 @@ const Ambience = {
 			seasons: ["garland", "candles", "xmas", "lights", "newyear"],
 			visitor: { name: "sleigh", from: "12-24", to: "12-25" }	// crosses the background now and then
 		},
+		winter: {
+			background: "lake",
+			hasLight: true,	// the background has a day, a dusk and a night
+			overlay: "snow",
+			amount: 0.6,	// less snow than at Christmas
+			skyline: { screen: 0.57, mirror: 0.84 },
+			seasons: ["frost"]
+		},
 		none: { seasons: [] }
 	},
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
@@ -63,6 +72,7 @@ const Ambience = {
 		};
 		const between = (low, high) => (value) => typeof value === "number" && value >= low && value <= high;
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
+		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
 		check("display", (value) => ["mirror", "screen"].includes(value), "\"mirror\" or \"screen\"");
 		check("layers", (value) => Array.isArray(value) && value.every((layer) => defaults.layers.includes(layer)), `a list of: ${defaults.layers.join(", ")}`);
 		check("backgroundBrightness", between(0, 1), "a number from 0 to 1");
@@ -111,8 +121,11 @@ const Ambience = {
 	sceneName () {
 		if (this.sceneOverride) return this.sceneOverride;
 		if (this.settings.scene !== "auto") return this.settings.scene;
-		const season = this.chooser.season();
-		return Object.keys(this.scenes).find((name) => this.scenes[name].seasons.includes(season)) ?? "none";
+		for (const season of this.chooser.seasons()) {
+			const found = Object.keys(this.scenes).find((name) => this.scenes[name].seasons.includes(season));
+			if (found) return found;
+		}
+		return "none";
 	},
 
 	// Look at the calendar, and change the layers that have to change
@@ -122,9 +135,10 @@ const Ambience = {
 		// The starry border has its own sky. In front of a scene it is cut off at the skyline
 		const hasBackground = Boolean(scene.background) && this.parts.some((part) => part.layers.background);
 		const skyline = border.border === "stars" && hasBackground ? scene.skyline[this.settings.display] : null;
+		const light = !scene.hasLight ? undefined : this.settings.light === "auto" ? this.chooser.light() : this.settings.light;
 		const wanted = {
-			background: scene.background && { key: scene.background, name: scene.background },
-			overlay: scene.overlay && { key: scene.overlay, name: scene.overlay },
+			background: scene.background && { key: `${scene.background}|${light}`, name: scene.background, light },
+			overlay: scene.overlay && { key: `${scene.overlay}|${scene.amount}`, name: scene.overlay, amount: scene.amount ?? 1 },
 			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
 		for (const part of this.parts) part.changeLayers(wanted);
@@ -177,7 +191,7 @@ Module.register("MMM-Ambience", {
 	defaults: {},	// see Ambience.defaults. Here they would hide which copy has a setting
 
 	getScripts () {
-		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
+		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "lake-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
 	},
 
 	getStyles () {
@@ -234,6 +248,10 @@ Module.register("MMM-Ambience", {
 			}
 			const wasEmpty = !layer.wanted;
 			layer.wanted = next;
+			if (name === "background" && next && layer.painter && layer.box.style.opacity === "1") {
+				this.crossfade();
+				continue;
+			}
 			if (name === "border") Log.info(`[MMM-Ambience] Border: ${next?.name ?? "none"}`);
 			layer.box.style.opacity = 0;
 			clearTimeout(layer.timer);
@@ -261,6 +279,26 @@ Module.register("MMM-Ambience", {
 		this.showLabel(name);
 		layer.box.style.opacity = name === "border" ? Ambience.settings.borderBrightness : 1;
 		if (!this.paused) Ambience.clock.add(name, ...layer.painter);
+	},
+
+	// From one background to the next, without black in between
+	crossfade () {
+		const layer = this.layers.background, { fadeTime, backgroundBrightness } = Ambience.settings;
+		this.endVisit();
+		const old = [...layer.box.children];
+		try {
+			layer.painter = this.background(layer.wanted);
+		} catch (error) {
+			Log.error("[MMM-Ambience] Can't draw the background:", error);
+			this.clear("background");
+			return;
+		}
+		const { style } = layer.box.lastChild;
+		style.opacity = 0;
+		style.transition = `opacity ${fadeTime}ms`;
+		setTimeout(() => { style.opacity = backgroundBrightness; }, 50);
+		setTimeout(() => { for (const canvas of old) canvas.remove(); }, fadeTime + 100);
+		if (!this.paused) Ambience.clock.add("background", ...layer.painter);
 	},
 
 	rebuild () {
@@ -338,18 +376,18 @@ Module.register("MMM-Ambience", {
 	},
 
 	// Each of the next three makes one layer, and returns its speed and the function that draws a picture
-	background ({ name }) {
+	background ({ name, light }) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("background", 1);
 		context.canvas.style.opacity = Ambience.settings.backgroundBrightness;
-		const painter = createBackground(name, context, width, height, { display: Ambience.settings.display });
+		const painter = createBackground(name, context, width, height, { display: Ambience.settings.display, light });
 		return [painter.fps, painter.draw];
 	},
 
-	overlay ({ name }) {
+	overlay ({ name, amount }) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("overlay", Ambience.settings.renderScale);
-		const painter = createOverlay(name, width, height, { count: Ambience.settings.snowflakes });
+		const painter = createOverlay(name, width, height, { count: Math.round(Ambience.settings.snowflakes * amount) });
 		return [painter.fps, (time) => {
 			context.clearRect(0, 0, width, height);
 			painter.draw(context, time);

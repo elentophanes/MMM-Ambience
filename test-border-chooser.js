@@ -15,10 +15,10 @@ test("the season stays the same while a daily border or the train is shown", () 
 	const { chooser } = make({ calendar: "nordic", daily: { during: "all" }, trainDays: ["12-20"] });
 	const evening = new Date(2026, 11, 23, 22, 0);
 	assert.equal(chooser.wanted(evening).border, "lanterns");
-	assert.equal(chooser.season(evening), "xmas");
+	assert.equal(chooser.seasons(evening)[0], "xmas");
 	const birthday = new Date(2026, 11, 20, 12, 0);
 	assert.equal(chooser.wanted(birthday).border, "railway");
-	assert.equal(chooser.season(birthday), "xmas");
+	assert.equal(chooser.seasons(birthday)[0], "xmas");
 });
 
 test("a message goes before the calendar, and a reset gives it back", () => {
@@ -28,7 +28,7 @@ test("a message goes before the calendar, and a reset gives it back", () => {
 	const day = new Date(2026, 11, 24, 12, 0);
 	chooser.receive("SEASONAL_BORDER_SET", { border: "newyear" });
 	assert.equal(chooser.wanted(day).border, "newyear");
-	assert.equal(chooser.season(day), "xmas");
+	assert.equal(chooser.seasons(day)[0], "xmas");
 	chooser.receive("SEASONAL_BORDER_RESET");
 	assert.equal(chooser.wanted(day).border, "xmas");
 	assert.equal(changes, 2);
@@ -63,4 +63,23 @@ test("mistakes are reported, and the defaults are used", () => {
 	assert.equal(chooser.config.border, null);
 	assert.equal(chooser.growing.frost.mode, "regrow");
 	assert.ok(errors.every((text) => !text.includes("today")));	// train days can be private
+});
+
+test("all seasons that fit are listed, and \"none\" ends the list", () => {
+	const valentine = new Date(2027, 1, 12, 12, 0);
+	assert.deepEqual(make().chooser.seasons(valentine), ["valentine", "frost", "weather"]);
+	assert.ok(!make({ lat: -34, lon: 151 }).chooser.seasons(valentine).includes("frost"));	// summer there
+	assert.deepEqual(make({ schedule: [{ border: "clover" }, { border: "none" }, { border: "frost" }] }).chooser.seasons(valentine), ["clover"]);
+});
+
+test("the light follows the sun, or the clock without a place", () => {
+	const light = (config, ...time) => make(config).chooser.light(new Date(Date.UTC(2027, 0, 20, ...time)));
+	const edinburgh = { lat: 55.95, lon: -3.19 };
+	assert.equal(light(edinburgh, 12), "day");
+	assert.equal(light(edinburgh, 16, 20), "dusk");	// the sun sets at about 16:20 UTC
+	assert.equal(light(edinburgh, 8, 30), "dusk");
+	assert.equal(light(edinburgh, 20), "night");
+	assert.equal(light({ lat: 78, lon: 15 }, 11), "night");	// the polar night on Svalbard
+	const clock = make({ lat: null, lon: null }).chooser;
+	assert.deepEqual([3, 8, 12, 16, 21].map((hour) => clock.light(new Date(2027, 0, 20, hour))), ["night", "dusk", "day", "dusk", "night"]);
 });

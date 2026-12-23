@@ -5,14 +5,17 @@ a background behind the text, an overlay in front of it, and a border around the
 
 The border changes with the seasons, the holidays and the time of day. The background and the overlay come with a scene.
 
-**An early version, for testing.** It has one scene, Christmas: snowy hills and falling snow. On other days you only get
-the border. If the border is all you want, use
+**An early version, for testing.** It has two scenes, Christmas and winter. On other days you only get the border. If the border is all you want, use
 [MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders).
 
-The Christmas scene comes with the Christmas borders of the calendar, from 1 December to 6 January, or 13 January with a
+**Christmas:** snowy hills and falling snow. It comes with the Christmas borders of the calendar, from 1 December to 6 January, or 13 January with a
 Nordic calendar. It stays when another border takes over for a while, such as the lanterns in the evening.
 On 24 and 25 December a sleigh with reindeer crosses the sky every few minutes, behind the text.
 In front of a scene, the starry night has no moon of its own, and its stars stay in the sky.
+
+**Winter:** a frozen lake with a red cabin, which comes with the frost, after Christmas until the end of February (in the
+southern hemisphere in July and August). It has a day, a dusk and a night with northern lights, and follows the sun. That
+needs `lat` and `lon`; without them it goes by the clock.
 
 There are two versions of every scene:
 
@@ -47,7 +50,8 @@ With a module that switches pages, show both entries on every page.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"` or `"none"` always shows that one |
+| `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"` or `"none"` always shows that one |
+| `light` | `"auto"` | For the winter scene. `"auto"` follows the sun. `"day"`, `"dusk"` or `"night"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
 | `layers` | `["background", "overlay", "border"]` | Leave one out to turn it off |
 | `backgroundBrightness` | `1` | 0 to 1 |
@@ -77,7 +81,7 @@ These settings are the same as in MMM-SeasonalBorders, and its README explains t
 | `testDate` | `null` | Pretend it is this moment: `"2027-10-31"` or `"2027-04-10T22:30"` |
 
 A scene follows the border of the season. If your own calendar has none of `garland`, `candles`, `xmas`, `lights` and
-`newyear`, the Christmas scene never comes by itself. `border`, `demo` and `trainDays` don't change the scene.
+`newyear`, the Christmas scene never comes by itself, and without `frost` neither does the winter scene. `border`, `demo` and `trainDays` don't change the scene.
 
 ## Notifications
 

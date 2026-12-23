@@ -145,9 +145,25 @@ class BorderChooser {
 		}, seconds * 1000);
 	}
 
-	// The border of the season, without birthdays, parts of the day and borders that were chosen by hand. Scenes follow this one
-	season (date = this.now()) {
-		return BordersCalendar.pick(date, { ...this.calendar, trainDays: [], daily: null }).border;
+	// The borders of all lines of the calendar that fit now, without birthdays, parts of the day and borders that were
+	// chosen by hand. Scenes follow the first one they know, so winter goes on behind the roses of Valentine's Day
+	seasons (date = this.now()) {
+		const { schedule, lat, lon } = this.calendar;
+		const borders = schedule.filter((line) => BordersCalendar.fits(line, date) && (!line.dark || BordersCalendar.isDark(date, lat, lon))).map(({ border }) => border);
+		const end = borders.indexOf("none");	// "none" in someone's own calendar also means no scene
+		return end < 0 ? borders : borders.slice(0, end);
+	}
+
+	// "day", "dusk" or "night", by the height of the sun, or by the clock when lat and lon are not set
+	light (date = this.now()) {
+		const { lat, lon } = this.calendar;
+		if (Number.isFinite(lat) && Number.isFinite(lon)) {
+			if (BordersCalendar.isDark(date, lat, lon)) return "night";
+			return BordersCalendar.sunHeight(date, lat, lon) < 3 ? "dusk" : "day";
+		}
+		const hour = date.getHours();
+		if (hour < 7 || hour >= 18) return "night";
+		return hour < 9 || hour >= 16 ? "dusk" : "day";
 	}
 
 	// The border for this moment: { border, presents, country, start, end }, and what drawing it needs

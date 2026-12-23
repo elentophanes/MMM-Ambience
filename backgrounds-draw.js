@@ -1,11 +1,12 @@
 /* Draws the backgrounds, behind the text.
 
-   createBackground(name, still, W, H, { display }) paints the canvas "still" once, and returns { fps, draw(t) } for the
+   createBackground(name, still, W, H, { display, light }) paints the canvas "still" once, and returns { fps, draw(t) } for the
    few small parts that change. They are painted on the same canvas, so a background needs only one.
    display "screen": full colour. "mirror": only light on black, near the bottom, so the rest keeps reflecting.
+   light: "day", "dusk" or "night". Only for "lake", which is in lake-draw.js.
    Uses seeded() and newCanvas() from borders-draw.js. */
 
-function createBackground(name, still, W, H, { display = "mirror" } = {}) {
+function createBackground(name, still, W, H, { display = "mirror", light = "night" } = {}) {
 	const isMirror = display === "mirror";
 	const c = still, rnd = seeded(2412), U = Math.min(W, H) / 1080;		// U: sizes grow with the screen
 	const between = (a, b) => a + (b - a) * rnd();
@@ -158,5 +159,5 @@ function createBackground(name, still, W, H, { display = "mirror" } = {}) {
 		} };
 	}
 
-	return { hills: makeHills }[name]();
+	return { hills: makeHills, lake: () => makeLake(still, W, H, { isMirror, light }) }[name]();
 }
