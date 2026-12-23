@@ -6,13 +6,13 @@
 
 const Ambience = {
 	defaults: {
-		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter" or "none"
-		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Only for scenes that have them
+		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter", "spring", "summer", "autumn" or "none"
+		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Not for Christmas
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
 		layers: ["background", "overlay", "border"],	// leave one out to turn it off
 		backgroundBrightness: 1,	// 0 to 1
 		borderBrightness: 1,	// 0 to 1
-		snowflakes: 100,
+		snowflakes: 100,	// also sets how many petals and leaves there are
 		visitorMinutes: 4,	// how often the sleigh comes by, on 24 and 25 December. 0 = never
 		renderScale: 0.75,	// 0.25 to 1, for the moving parts. Lower is lighter but softer
 		maxFps: 30,
@@ -34,31 +34,53 @@ const Ambience = {
 		demo: 0,
 		testDate: null
 	},
-	// seasons: the scene comes with these borders of the calendar. It stays when a daily border or the train takes over
+	// The parts to choose from. skyline: where the sky ends, as a part of the height. hasLight: it has a day, a dusk and a night
+	backgrounds: {
+		hills: { skyline: { screen: 0.57, mirror: 0.85 }, visitor: { name: "sleigh", from: "12-24", to: "12-25" } },	// crosses it now and then
+		lake: { skyline: { screen: 0.57, mirror: 0.84 }, hasLight: true },
+		spring: { skyline: { screen: 0.57, mirror: 0.82 }, hasLight: true },
+		summer: { skyline: { screen: 0.59, mirror: 0.82 }, hasLight: true },
+		autumn: { skyline: { screen: 0.56, mirror: 0.82 }, hasLight: true }
+	},
+	overlays: ["snow", "petals", "leaves"],
+
+	// The backgrounds and the overlays each have their own dates, and the border has its calendar. The first line that fits is used.
+	// borders: comes with these borders of the calendar, and stays when a daily border or the train takes over.
+	// south: the dates in the southern hemisphere. amount: how many, as a part of the setting "snowflakes"
+	schedules: {
+		background: [
+			{ show: "hills", borders: ["garland", "candles", "xmas", "lights", "newyear"] },
+			{ show: "none", borders: ["none"] },
+			{ show: "lake", from: "12-01", to: "02-29", south: { from: "06-01", to: "08-31" } },
+			{ show: "spring", from: "03-01", to: "05-31", south: { from: "09-01", to: "11-30" } },
+			{ show: "summer", from: "06-01", to: "08-31", south: { from: "12-01", to: "02-29" } },
+			{ show: "autumn", from: "09-01", to: "11-30", south: { from: "03-01", to: "05-31" } }
+		],
+		overlay: [
+			{ show: "snow", borders: ["garland", "candles", "xmas", "lights", "newyear"] },
+			{ show: "none", borders: ["none"] },
+			{ show: "snow", amount: 0.6, from: "12-01", to: "02-29", south: { from: "06-01", to: "08-31" } },
+			{ show: "petals", amount: 0.35, from: "03-01", to: "05-31", south: { from: "09-01", to: "11-30" } },
+			{ show: "leaves", amount: 0.35, from: "09-01", to: "11-30", south: { from: "03-01", to: "05-31" } }
+		]
+	},
+
+	// A background and an overlay that belong together, to choose both at once
 	scenes: {
-		christmas: {
-			background: "hills",
-			overlay: "snow",
-			skyline: { screen: 0.57, mirror: 0.85 },	// where the sky ends, as a part of the height
-			seasons: ["garland", "candles", "xmas", "lights", "newyear"],
-			visitor: { name: "sleigh", from: "12-24", to: "12-25" }	// crosses the background now and then
-		},
-		winter: {
-			background: "lake",
-			hasLight: true,	// the background has a day, a dusk and a night
-			overlay: "snow",
-			amount: 0.6,	// less snow than at Christmas
-			skyline: { screen: 0.57, mirror: 0.84 },
-			seasons: ["frost"]
-		},
-		none: { seasons: [] }
+		christmas: { background: { show: "hills" }, overlay: { show: "snow" } },
+		winter: { background: { show: "lake" }, overlay: { show: "snow", amount: 0.6 } },
+		spring: { background: { show: "spring" }, overlay: { show: "petals", amount: 0.35 } },
+		summer: { background: { show: "summer" }, overlay: { show: "none" } },
+		autumn: { background: { show: "autumn" }, overlay: { show: "leaves", amount: 0.35 } },
+		none: { background: { show: "none" }, overlay: { show: "none" } }
 	},
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
 	parts: [],	// the one or two copies of the module on this page
 	settings: null,
 	clock: null,
 	chooser: null,
-	sceneOverride: null,	// set by a notification
+	overrides: { background: null, overlay: null },	// set by a notification
+	timers: {},
 	lastVisit: null,
 
 	// The settings of both copies together, with mistakes replaced by the defaults
@@ -118,27 +140,38 @@ const Ambience = {
 		if (this.settings.speedMeter) this.startMeter();
 	},
 
-	sceneName () {
-		if (this.sceneOverride) return this.sceneOverride;
-		if (this.settings.scene !== "auto") return this.settings.scene;
-		for (const season of this.chooser.seasons()) {
-			const found = Object.keys(this.scenes).find((name) => this.scenes[name].seasons.includes(season));
-			if (found) return found;
-		}
-		return "none";
+	// The line of the schedule for "background" or "overlay" that counts now. A message goes first, and then the setting "scene"
+	choose (layer) {
+		if (this.overrides[layer]) return this.overrides[layer];
+		if (this.settings.scene !== "auto") return this.scenes[this.settings.scene][layer];
+		const seasons = this.chooser.seasons(), date = this.chooser.now();
+		return this.schedules[layer].find((line) => {
+			if (line.borders) return line.borders.some((border) => seasons.includes(border));
+			return BordersCalendar.fits(this.chooser.isSouth ? line.south : line, date);
+		}) ?? { show: "none" };
+	},
+
+	// The border for this moment. In front of a background that has a day, fireflies wait for the dusk
+	chooseBorder (background) {
+		const border = this.chooser.wanted();
+		const isByCalendar = !border.isChosen && !border.isDemo && !this.settings.border;
+		if (border.border !== "fireflies" || !isByCalendar || !background?.hasLight || this.chooser.light() !== "day") return border;
+		const seasons = this.chooser.seasons();
+		return { ...border, border: seasons[seasons.indexOf("fireflies") + 1] ?? "none" };	// the next line of the calendar
 	},
 
 	// Look at the calendar, and change the layers that have to change
 	refresh () {
 		if (!this.chooser) return;	// the chooser itself is still starting
-		const scene = this.scenes[this.sceneName()], border = this.chooser.wanted();
-		// The starry border has its own sky. In front of a scene it is cut off at the skyline
-		const hasBackground = Boolean(scene.background) && this.parts.some((part) => part.layers.background);
-		const skyline = border.border === "stars" && hasBackground ? scene.skyline[this.settings.display] : null;
-		const light = !scene.hasLight ? undefined : this.settings.light === "auto" ? this.chooser.light() : this.settings.light;
+		const { show } = this.choose("background"), overlay = this.choose("overlay");
+		const background = this.parts.some((part) => part.layers.background) ? this.backgrounds[show] : null;
+		const border = this.chooseBorder(background);
+		// These two have their own sky. In front of a background the starry one is cut off at the skyline, and both lose their moon
+		const skyline = background && { stars: background.skyline[this.settings.display], fireflies: 1 }[border.border] || null;
+		const light = !background?.hasLight ? undefined : this.settings.light === "auto" ? this.chooser.light() : this.settings.light;
 		const wanted = {
-			background: scene.background && { key: `${scene.background}|${light}`, name: scene.background, light },
-			overlay: scene.overlay && { key: `${scene.overlay}|${scene.amount}`, name: scene.overlay, amount: scene.amount ?? 1 },
+			background: background && { key: `${show}|${light}`, name: show, light },
+			overlay: overlay.show !== "none" && { key: `${overlay.show}|${overlay.amount}`, name: overlay.show, amount: overlay.amount ?? 1 },
 			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
 		for (const part of this.parts) part.changeLayers(wanted);
@@ -147,7 +180,7 @@ const Ambience = {
 
 	// Is it time for a visitor? Looked at every minute, and shortly after the background appears
 	sendVisitor () {
-		const { visitor } = this.scenes[this.sceneName()], { visitorMinutes } = this.settings;
+		const visitor = this.backgrounds[this.choose("background").show]?.visitor, { visitorMinutes } = this.settings;
 		if (!visitor || !visitorMinutes || !BordersCalendar.fits(visitor, this.chooser.now())) return;
 		// 5 seconds of slack, because the timer isn't exact
 		if (this.lastVisit !== null && performance.now() - this.lastVisit < visitorMinutes * 60000 - 5000) return;
@@ -156,23 +189,31 @@ const Ambience = {
 
 	// Every message reaches both copies. Only the first one passes it on
 	receive (notification, payload) {
-		if (notification === "AMBIENCE_SCENE_SET") {
-			if (!Object.hasOwn(this.scenes, payload?.scene)) {
-				Log.warn(`[MMM-Ambience] AMBIENCE_SCENE_SET with an unknown scene: ${payload?.scene}`);
-				return;
-			}
-			this.setScene(payload.scene, payload.minutes);
-		} else if (notification === "AMBIENCE_SCENE_RESET") {
-			this.setScene(null);
-		} else {
+		const [, what, action] = (/^AMBIENCE_(SCENE|BACKGROUND|OVERLAY)_(SET|RESET)$/).exec(notification) ?? [];
+		if (!what) {
 			this.chooser.receive(notification, payload);
+			return;
 		}
+		const layers = what === "SCENE" ? ["background", "overlay"] : [what.toLowerCase()];
+		if (action === "RESET") {
+			for (const layer of layers) this.override(layer, null);
+			return;
+		}
+		const name = payload?.[what.toLowerCase()];
+		const names = { SCENE: Object.keys(this.scenes), BACKGROUND: [...Object.keys(this.backgrounds), "none"], OVERLAY: [...this.overlays, "none"] }[what];
+		if (!names.includes(name)) {
+			Log.warn(`[MMM-Ambience] ${notification} with an unknown ${what.toLowerCase()}: ${name}. Use one of: ${names.join(", ")}`);
+			return;
+		}
+		const amount = payload.amount >= 0 && payload.amount <= 5 ? Number(payload.amount) : undefined;
+		for (const layer of layers) this.override(layer, what === "SCENE" ? this.scenes[name][layer] : { show: name, amount }, payload.minutes);
 	},
 
-	setScene (name, minutes) {
-		clearTimeout(this.sceneTimer);
-		this.sceneOverride = name;
-		if (minutes > 0) this.sceneTimer = setTimeout(() => this.setScene(null), minutes * 60 * 1000);
+	// Show something else in one layer, for a number of minutes or until the reset. null goes back to the schedule
+	override (layer, line, minutes) {
+		clearTimeout(this.timers[layer]);
+		this.overrides[layer] = line;
+		if (minutes > 0) this.timers[layer] = setTimeout(() => this.override(layer, null), minutes * 60 * 1000);
 		this.refresh();
 	},
 
@@ -191,7 +232,7 @@ Module.register("MMM-Ambience", {
 	defaults: {},	// see Ambience.defaults. Here they would hide which copy has a setting
 
 	getScripts () {
-		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "lake-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
+		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "lake-draw.js", "seasons-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
 	},
 
 	getStyles () {
@@ -399,7 +440,8 @@ Module.register("MMM-Ambience", {
 		const still = this.newLayerCanvas("border", 1);
 		const context = this.newLayerCanvas("border", Ambience.settings.renderScale);
 		const painter = createBorder(name, still, width, height, chooser.options(border));
-		if (skyline) this.keepInSky(still, context, height * skyline);
+		if (name === "fireflies" && skyline) still.clearRect(width - 82, 0, 82, 80);	// its moon
+		else if (skyline) this.keepInSky(still, context, height * skyline);
 		const band = 110;	// nothing is drawn further from the edge, so only this part needs clearing
 		let begin = null;
 		return [painter.fps, (time) => {

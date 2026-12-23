@@ -69,7 +69,8 @@ test("all seasons that fit are listed, and \"none\" ends the list", () => {
 	const valentine = new Date(2027, 1, 12, 12, 0);
 	assert.deepEqual(make().chooser.seasons(valentine), ["valentine", "frost", "weather"]);
 	assert.ok(!make({ lat: -34, lon: 151 }).chooser.seasons(valentine).includes("frost"));	// summer there
-	assert.deepEqual(make({ schedule: [{ border: "clover" }, { border: "none" }, { border: "frost" }] }).chooser.seasons(valentine), ["clover"]);
+	assert.deepEqual(make({ schedule: [{ border: "clover" }, { border: "none" }, { border: "frost" }] }).chooser.seasons(valentine), ["clover", "none"]);
+	assert.deepEqual([make(), make({ lat: -34, lon: 151 }), make({ lat: null, lon: null, calendar: "southern" })].map(({ chooser }) => chooser.isSouth), [false, true, true]);
 });
 
 test("the light follows the sun, or the clock without a place", () => {

@@ -54,5 +54,34 @@ function createOverlay(name, W, H, { count = 100 } = {}) {
 		} };
 	}
 
-	return { snow: makeSnow }[name]();
+	// Petals or leaves that turn while they fall
+	function makeFalling(colours, small, large, slow, fast) {
+		const SIZE = 48;
+		const images = colours.map((colour) => {
+			const canvas = newCanvas(SIZE, SIZE), c = canvas.getContext("2d"), m = SIZE / 2;
+			c.fillStyle = colour; c.beginPath(); c.moveTo(2, m); c.quadraticCurveTo(m, 2, SIZE - 2, m); c.quadraticCurveTo(m, SIZE - 2, 2, m); c.fill();
+			c.strokeStyle = "rgba(90,45,25,.3)"; c.lineWidth = 2; c.beginPath(); c.moveTo(5, m); c.lineTo(SIZE - 5, m); c.stroke();
+			return canvas;
+		});
+		const bits = Array.from({ length: count }, (_, i) => ({
+			image: images[i % images.length], size: between(small, large) * U, x: rnd() * W, y: rnd() * H, speed: between(slow, fast) * U,
+			wind: between(8, 20) * U, sway: between(20, 50) * U, v: between(.5, .9), spin: between(.5, 1.1) * (rnd() < .5 ? -1 : 1), p: rnd() * TAU
+		}));
+		return { fps: 30, draw(c, t) {
+			c.globalAlpha = .82;
+			for (const b of bits) {
+				const edge = b.size + b.sway, x = (b.x + b.wind * t) % (W + 2 * edge) - edge + b.sway * Math.sin(t * b.v + b.p), y = (b.y + b.speed * t) % (H + 2 * b.size) - b.size;
+				c.save(); c.translate(x, y); c.rotate(t * b.spin + b.p); c.scale(1, .3 + .6 * Math.abs(Math.sin(t * 1.1 + b.p)));
+				c.drawImage(b.image, -b.size / 2, -b.size / 2, b.size, b.size);
+				c.restore();
+			}
+			c.globalAlpha = 1;
+		} };
+	}
+
+	return {
+		snow: makeSnow,
+		petals: () => makeFalling(["#f6cfda", "#f3b9cb", "#fbe6ec"], 9, 18, 28, 64),
+		leaves: () => makeFalling(["#d9963a", "#b9502b", "#e2b454", "#9c3a2c"], 17, 34, 32, 72)
+	}[name]();
 }

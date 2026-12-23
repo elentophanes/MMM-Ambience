@@ -16,6 +16,8 @@ class BorderChooser {
 		const hasPlace = Number.isFinite(lat) && Number.isFinite(lon);
 		const own = [...[holidays ?? []].flat(), ...(schedule ?? [])];	// written by the user, so mistakes are errors
 		this.calendar = { lat, lon };
+		// Half a year later for the backgrounds and overlays too
+		this.isSouth = name.startsWith("southern") || (lat < 0 && !name.startsWith("northern"));
 		this.calendar.schedule = [...this.holidayLines(), ...(schedule ?? BordersCalendar.calendars[name])].filter((entry) => {
 			if (!own.includes(entry) && entry.dark && !hasPlace) {
 				log.info(`No ${entry.border}, because lat and lon are not set.`);
@@ -146,12 +148,12 @@ class BorderChooser {
 	}
 
 	// The borders of all lines of the calendar that fit now, without birthdays, parts of the day and borders that were
-	// chosen by hand. Scenes follow the first one they know, so winter goes on behind the roses of Valentine's Day
+	// chosen by hand. "none" in someone's own calendar ends the list
 	seasons (date = this.now()) {
 		const { schedule, lat, lon } = this.calendar;
 		const borders = schedule.filter((line) => BordersCalendar.fits(line, date) && (!line.dark || BordersCalendar.isDark(date, lat, lon))).map(({ border }) => border);
-		const end = borders.indexOf("none");	// "none" in someone's own calendar also means no scene
-		return end < 0 ? borders : borders.slice(0, end);
+		const end = borders.indexOf("none");
+		return end < 0 ? borders : borders.slice(0, end + 1);
 	}
 
 	// "day", "dusk" or "night", by the height of the sun, or by the clock when lat and lon are not set

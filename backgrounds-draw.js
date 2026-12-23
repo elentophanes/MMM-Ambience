@@ -3,7 +3,8 @@
    createBackground(name, still, W, H, { display, light }) paints the canvas "still" once, and returns { fps, draw(t) } for the
    few small parts that change. They are painted on the same canvas, so a background needs only one.
    display "screen": full colour. "mirror": only light on black, near the bottom, so the rest keeps reflecting.
-   light: "day", "dusk" or "night". Only for "lake", which is in lake-draw.js.
+   light: "day", "dusk" or "night". For "lake", which is in lake-draw.js, and
+   "spring", "summer" and "autumn", which are in seasons-draw.js. "hills" is always at night.
    Uses seeded() and newCanvas() from borders-draw.js. */
 
 function createBackground(name, still, W, H, { display = "mirror", light = "night" } = {}) {
@@ -159,5 +160,6 @@ function createBackground(name, still, W, H, { display = "mirror", light = "nigh
 		} };
 	}
 
-	return { hills: makeHills, lake: () => makeLake(still, W, H, { isMirror, light }) }[name]();
+	const season = () => makeSeason(still, W, H, name, { isMirror, light });
+	return { hills: makeHills, lake: () => makeLake(still, W, H, { isMirror, light }), spring: season, summer: season, autumn: season }[name]();
 }
