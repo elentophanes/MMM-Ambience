@@ -3,9 +3,14 @@
 A module for [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) that draws a scene around your other modules:
 a background behind the text, an overlay in front of it, and a border around the screen.
 
-**An early version, for testing.** It has one scene, Christmas: snowy hills, falling snow and coloured lights. It always
-shows that scene, and doesn't follow the calendar yet. If you only want a border that changes with the season, use
+The border changes with the seasons, the holidays and the time of day. The background and the overlay come with a scene.
+
+**An early version, for testing.** It has one scene, Christmas: snowy hills and falling snow. On other days you only get
+the border. If the border is all you want, use
 [MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders).
+
+The Christmas scene comes with the Christmas borders of the calendar, from 1 December to 6 January, or 13 January with a
+Nordic calendar. It stays when another border takes over for a while, such as the lanterns in the evening.
 
 There are two versions of every scene:
 
@@ -22,7 +27,9 @@ modules, and once in front of them. The settings go in one of the two.
 	module: "MMM-Ambience",
 	position: "fullscreen_below",	// the background
 	config: {
-		display: "mirror"	// or "screen"
+		display: "mirror",	// or "screen"
+		lat: 51.48,	// where the mirror is, to know when it is dark
+		lon: 0
 	}
 },
 {
@@ -38,15 +45,48 @@ With a module that switches pages, show both entries on every page.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `scene` | `"christmas"` | The only one for now |
+| `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"` or `"none"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
 | `layers` | `["background", "overlay", "border"]` | Leave one out to turn it off |
 | `backgroundBrightness` | `1` | 0 to 1 |
+| `borderBrightness` | `1` | 0 to 1 |
 | `snowflakes` | `100` | Fewer is lighter |
 | `renderScale` | `0.75` | 0.25 to 1, for the moving parts. Lower is lighter but softer |
 | `maxFps` | `30` | Pictures a second, for the fastest layer |
-| `fadeTime` | `1500` | Milliseconds, when the scene appears |
+| `fadeTime` | `1500` | Milliseconds, when something appears or disappears |
 | `speedMeter` | `false` | Shows at the top how many pictures a second each layer gets, and how many it wants |
+
+### The calendar and the borders
+
+These settings are the same as in MMM-SeasonalBorders, and its README explains them:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `lat`, `lon` | none | Where the mirror is. Without them there is no aurora, sunrise, dew, sunset or stars, and there are no fireworks |
+| `calendar` | `"auto"` | [Which calendar](https://github.com/elentophanes/MMM-SeasonalBorders#calendars) |
+| `holidays` | `[]` | [The days of a country, and your own days](https://github.com/elentophanes/MMM-SeasonalBorders#holidays) |
+| `schedule` | none | [Your own calendar](https://github.com/elentophanes/MMM-SeasonalBorders#your-own-calendar) |
+| `trainDays` | `[]` | Days with the train and presents, such as birthdays: `["03-07"]` |
+| `daily` | seasons only | [The borders for a part of the day](https://github.com/elentophanes/MMM-SeasonalBorders#daily-borders) |
+| `frost`, `spiderweb`, `blossom` | see there | [How they grow](https://github.com/elentophanes/MMM-SeasonalBorders#frost) |
+| `border` | `null` | Always show this border |
+| `demo` | `0` | Seconds per border: shows them all in turn. `0` = off |
+| `testDate` | `null` | Pretend it is this moment: `"2027-10-31"` or `"2027-04-10T22:30"` |
+
+A scene follows the border of the season. If your own calendar has none of `garland`, `candles`, `xmas`, `lights` and
+`newyear`, the Christmas scene never comes by itself. `border`, `demo` and `trainDays` don't change the scene.
+
+## Notifications
+
+Other modules can send these:
+
+| Notification | Payload | What it does |
+|---|---|---|
+| `AMBIENCE_SCENE_SET` | `{ scene: "christmas", minutes: 30 }` | Shows a scene. Without `minutes`, until the reset or a restart |
+| `AMBIENCE_SCENE_RESET` | none | Goes back to the calendar |
+
+The border has its own messages, the same as [in MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders#notifications):
+`SEASONAL_BORDER_SET`, `SEASONAL_BORDER_RESET` and `SEASONAL_BORDER_DEMO`.
 
 ## On a Raspberry Pi: turn on graphics acceleration
 
@@ -82,7 +122,7 @@ body.ambience-screen {
 
 ## Trying it without MagicMirror
 
-Open `preview.html` in a browser.
+Open `preview.html` in a browser. Settings can go in the address, such as `preview.html?display=screen&testDate=2026-12-20`.
 
 ## License
 

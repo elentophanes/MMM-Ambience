@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- Runs the real module without MagicMirror, on a made-up page: just open this file in a browser.
      Settings can go in the address: ?display=screen&backgroundBrightness=0.7&snowflakes=50&layers=background,border
+     The date: ?testDate=2027-04-25  or  ?testDate=2026-12-23T22:10&daily=all&calendar=swedish. The place is Greenwich.
      ?only=below or ?only=above leaves out the other copy of the module. The buttons load the page again. -->
 <html lang="en">
 <head>
@@ -29,7 +30,7 @@
 <div class="region" style="left:0;top:64%"><header>Forecast</header><table>
 	<tr><td>Fri</td><td><span class="bright">-3°</span> <span class="dimmed">-8°</span></td></tr><tr><td>Sat</td><td><span class="bright">-1°</span> <span class="dimmed">-6°</span></td></tr></table></div>
 <div id="buttons">
-	<a href="?display=mirror">mirror</a><a href="?display=screen">screen</a><a href="?display=screen&layers=background">only the background</a><a href="?display=screen&speedMeter=true">speed meter</a>
+	<a href="?display=mirror&scene=christmas&border=xmas">Christmas, mirror</a><a href="?display=screen&scene=christmas&border=xmas">Christmas, screen</a><a href="?display=screen">today</a><a href="?display=screen&scene=christmas&demo=12">all borders</a><a href="?display=screen&speedMeter=true">speed meter</a>
 </div>
 <div class="region fullscreen above"></div>
 <script>
@@ -42,9 +43,15 @@
 		if (key === "layers") return [key, value.split(",").filter(Boolean)];
 		return [key, ["true", "false"].includes(value) || (value !== "" && !Number.isNaN(Number(value))) ? JSON.parse(value) : value];
 	}));
-	const { only, ...config } = settings;
+	const { only, ...own } = settings;
+	if (own.daily) own.daily = { during: own.daily };
+	for (const key of ["holidays", "trainDays"]) if (own[key]) own[key] = own[key].split(",");
+	own.lat ??= 51.48;
+	own.lon ??= 0;
 	document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "MMM-Ambience.css" }));
 </script>
+<script src="borders-calendar.js"></script>
+<script src="border-chooser.js"></script>
 <script src="borders-draw.js"></script>
 <script src="backgrounds-draw.js"></script>
 <script src="overlays-draw.js"></script>
@@ -53,9 +60,13 @@
 <script>
 	for (const place of ["below", "above"]) {
 		if (only && only !== place) continue;
-		const copy = Object.assign(Object.create(Module.definition), {
+		const base = {	// in MagicMirror these belong to every module, and MMM-pages calls them
+			hide () { this.wrapper.parentNode.style.opacity = 0; this.suspend(); },
+			show () { this.wrapper.parentNode.style.opacity = 1; this.resume(); }
+		};
+		const copy = Object.assign(Object.create(Object.assign(base, Module.definition)), {
 			name: "MMM-Ambience", data: { position: `fullscreen_${place}` }, file: (name) => name,
-			config: copies.length ? {} : config		// the settings are in one of the two, as in the README
+			config: copies.length ? {} : own		// the settings are in one of the two, as in the README
 		});
 		copy.start();
 		const box = document.createElement("div");

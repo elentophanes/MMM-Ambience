@@ -1,28 +1,48 @@
-/* global LayerClock, createBackground, createOverlay, createBorder, MM */
-/* MMM-Ambience: a background, an overlay and a border that belong together.
+/* global LayerClock, BorderChooser, createBackground, createOverlay, createBorder, MM */
+/* MMM-Ambience: a background, an overlay and a border that belong together, and follow the calendar.
 
    The module is in the config twice: at fullscreen_below for the background, and at fullscreen_above for the overlay and
    the border. The two share their settings and one clock, so everything is drawn at the same moments. */
 
 const Ambience = {
 	defaults: {
-		scene: "christmas",
+		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", or "none"
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
 		layers: ["background", "overlay", "border"],	// leave one out to turn it off
 		backgroundBrightness: 1,	// 0 to 1
+		borderBrightness: 1,	// 0 to 1
 		snowflakes: 100,
 		renderScale: 0.75,	// 0.25 to 1, for the moving parts. Lower is lighter but softer
 		maxFps: 30,
-		fadeTime: 1500,	// ms, when the scene appears
-		speedMeter: false	// shows how fast it runs
+		fadeTime: 1500,	// ms, when something appears or disappears
+		speedMeter: false,	// shows how fast it runs
+
+		// These are the settings of MMM-SeasonalBorders, see the README
+		calendar: "auto",
+		holidays: [],
+		schedule: null,
+		trainDays: [],
+		lat: null,
+		lon: null,
+		frost: {},
+		spiderweb: {},
+		blossom: {},
+		daily: {},
+		border: null,
+		demo: 0,
+		testDate: null
 	},
+	// seasons: the scene comes with these borders of the calendar. It stays when a daily border or the train takes over
 	scenes: {
-		christmas: { background: "hills", overlay: "snow", border: "xmas" }
+		christmas: { background: "hills", overlay: "snow", seasons: ["garland", "candles", "xmas", "lights", "newyear"] },
+		none: { seasons: [] }
 	},
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
 	parts: [],	// the one or two copies of the module on this page
 	settings: null,
 	clock: null,
+	chooser: null,
+	sceneOverride: null,	// set by a notification
 
 	// The settings of both copies together, with mistakes replaced by the defaults
 	readSettings () {
@@ -34,10 +54,11 @@ const Ambience = {
 			settings[name] = defaults[name];
 		};
 		const between = (low, high) => (value) => typeof value === "number" && value >= low && value <= high;
-		check("scene", (value) => Object.hasOwn(scenes, value), `one of: ${Object.keys(scenes).join(", ")}`);
+		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
 		check("display", (value) => ["mirror", "screen"].includes(value), "\"mirror\" or \"screen\"");
 		check("layers", (value) => Array.isArray(value) && value.every((layer) => defaults.layers.includes(layer)), `a list of: ${defaults.layers.join(", ")}`);
 		check("backgroundBrightness", between(0, 1), "a number from 0 to 1");
+		check("borderBrightness", between(0, 1), "a number from 0 to 1");
 		check("snowflakes", between(0, 1000), "a number from 0 to 1000");
 		check("renderScale", between(0.25, 1), "a number from 0.25 to 1");
 		check("maxFps", between(1, 60), "a number from 1 to 60");
@@ -50,9 +71,14 @@ const Ambience = {
 		if (this.settings) return;
 		this.settings = this.readSettings();
 		this.clock = new LayerClock({ maxFps: this.settings.maxFps, onError: (name, error) => {
-			Log.error(`[MMM-Ambience] The ${name} failed and is switched off:`, error);
-			for (const part of this.parts) part.hideLayer(name);
+			Log.error(`[MMM-Ambience] The ${name} failed and is switched off until the next change:`, error);
+			for (const part of this.parts) part.clear(name);
 		} });
+		this.chooser = new BorderChooser(this.settings, {
+			log: { info: (text) => Log.info(`[MMM-Ambience] ${text}`), error: (text) => Log.error(`[MMM-Ambience] ${text}`) },
+			units: typeof config === "undefined" ? "metric" : config.units,
+			onChange: () => this.refresh()
+		});
 		for (const position of Object.keys(this.places)) {
 			const count = this.parts.filter((part) => part.data.position === position).length;
 			if (count > 1) Log.error(`[MMM-Ambience] The module is in the config ${count} times at ${position}. Keep one.`);
@@ -63,10 +89,55 @@ const Ambience = {
 		if (typeof MM !== "undefined" && MM.getModules().some(({ name }) => name === "MMM-SeasonalBorders") && this.settings.layers.includes("border")) {
 			Log.warn("[MMM-Ambience] MMM-SeasonalBorders is on too, so there are two borders. Set disabled: true on it, or leave \"border\" out of layers.");
 		}
-		// MagicMirror's greys are made for black. On a coloured background they need to be lighter
-		const hasBackground = this.settings.layers.includes("background") && this.parts.some((part) => part.data.position === "fullscreen_below");
-		document.body.classList.toggle("ambience-screen", this.settings.display === "screen" && hasBackground);
+		for (const part of this.parts) part.prepare();
+		this.refresh();
+		setInterval(() => this.refresh(), 60 * 1000);
+		window.addEventListener("resize", () => {
+			clearTimeout(this.resizeTimer);
+			this.resizeTimer = setTimeout(() => { for (const part of this.parts) part.rebuild(); }, 300);
+		});
 		if (this.settings.speedMeter) this.startMeter();
+	},
+
+	sceneName () {
+		if (this.sceneOverride) return this.sceneOverride;
+		if (this.settings.scene !== "auto") return this.settings.scene;
+		const season = this.chooser.season();
+		return Object.keys(this.scenes).find((name) => this.scenes[name].seasons.includes(season)) ?? "none";
+	},
+
+	// Look at the calendar, and change the layers that have to change
+	refresh () {
+		if (!this.chooser) return;	// the chooser itself is still starting
+		const scene = this.scenes[this.sceneName()], border = this.chooser.wanted();
+		const wanted = {
+			background: scene.background && { key: scene.background, name: scene.background },
+			overlay: scene.overlay && { key: scene.overlay, name: scene.overlay },
+			border: border.border !== "none" && { key: this.chooser.key(border), name: border.border, border }
+		};
+		for (const part of this.parts) part.changeLayers(wanted);
+	},
+
+	// Every message reaches both copies. Only the first one passes it on
+	receive (notification, payload) {
+		if (notification === "AMBIENCE_SCENE_SET") {
+			if (!Object.hasOwn(this.scenes, payload?.scene)) {
+				Log.warn(`[MMM-Ambience] AMBIENCE_SCENE_SET with an unknown scene: ${payload?.scene}`);
+				return;
+			}
+			this.setScene(payload.scene, payload.minutes);
+		} else if (notification === "AMBIENCE_SCENE_RESET") {
+			this.setScene(null);
+		} else {
+			this.chooser.receive(notification, payload);
+		}
+	},
+
+	setScene (name, minutes) {
+		clearTimeout(this.sceneTimer);
+		this.sceneOverride = name;
+		if (minutes > 0) this.sceneTimer = setTimeout(() => this.setScene(null), minutes * 60 * 1000);
+		this.refresh();
 	},
 
 	startMeter () {
@@ -84,7 +155,7 @@ Module.register("MMM-Ambience", {
 	defaults: {},	// see Ambience.defaults. Here they would hide which copy has a setting
 
 	getScripts () {
-		return ["borders-draw.js", "backgrounds-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
+		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "backgrounds-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
 	},
 
 	getStyles () {
@@ -92,22 +163,17 @@ Module.register("MMM-Ambience", {
 	},
 
 	start () {
-		this.canvases = {};	// for each layer: the canvases that belong to it
-		this.painters = {};	// for each layer: [pictures a second, function that draws one]
+		this.layers = {};	// for each layer: { box, wanted, painter, timer }
 		this.paused = false;
 		if (!Object.hasOwn(Ambience.places, this.data.position)) {
 			Log.error(`[MMM-Ambience] Can't be used at position "${this.data.position}". Use fullscreen_below and fullscreen_above.`);
 			return;
 		}
 		Ambience.parts.push(this);
-		window.addEventListener("resize", () => {
-			clearTimeout(this.resizeTimer);
-			this.resizeTimer = setTimeout(() => this.build(), 300);
-		});
 	},
 
 	getDom () {
-		// Built once and kept
+		// Built once and kept. The layers change inside it, without updateDom()
 		if (!this.wrapper) {
 			this.wrapper = document.createElement("div");
 			this.wrapper.className = "ambience";
@@ -115,47 +181,113 @@ Module.register("MMM-Ambience", {
 		return this.wrapper;
 	},
 
-	notificationReceived (notification) {
-		if (notification !== "DOM_OBJECTS_CREATED" || !Ambience.parts.includes(this)) return;
-		Ambience.begin();
-		this.wrapper.style.transition = `opacity ${Ambience.settings.fadeTime}ms`;
-		this.build();
-		setTimeout(() => { this.wrapper.style.opacity = 1; }, 50);
+	notificationReceived (notification, payload) {
+		if (!Ambience.parts.includes(this)) return;
+		if (notification === "DOM_OBJECTS_CREATED") Ambience.begin();
+		else if (Ambience.settings && Ambience.parts[0] === this) Ambience.receive(notification, payload);
 	},
 
-	// Paint everything again, for the size of the window
-	build () {
-		if (!Ambience.settings) return;
-		const { scene, layers } = Ambience.settings;
-		this.pause();
-		this.wrapper.replaceChildren();
-		this.canvases = {};
-		this.painters = {};
-		this.size = { width: window.innerWidth, height: window.innerHeight };
-		for (const layer of Ambience.places[this.data.position]) {
-			if (!layers.includes(layer)) continue;
-			try {
-				this.painters[layer] = this[layer](Ambience.scenes[scene][layer]);
-			} catch (error) {
-				Log.error(`[MMM-Ambience] Can't draw the ${layer}:`, error);
-				this.hideLayer(layer);
-			}
+	// Make an empty box for each layer. They keep their order, and each of them fades on its own
+	prepare () {
+		const { layers, fadeTime } = Ambience.settings;
+		for (const name of Ambience.places[this.data.position]) {
+			if (!layers.includes(name)) continue;
+			const box = document.createElement("div");
+			box.className = "ambience-layer";
+			box.style.transition = `opacity ${fadeTime}ms`;
+			this.wrapper.append(box);
+			this.layers[name] = { box, wanted: null, painter: null, timer: null };
 		}
-		this.play();
 	},
 
-	newLayerCanvas (layer, scale) {
+	// Not called show(): that is MagicMirror's own function, which MMM-pages uses at every page change
+	changeLayers (wanted) {
+		for (const [name, layer] of Object.entries(this.layers)) {
+			const next = wanted[name] || null;
+			if (next?.key === layer.wanted?.key) {
+				layer.wanted = next;
+				this.showLabel(name);	// the demo may have started or stopped on this same border
+				continue;
+			}
+			const wasEmpty = !layer.wanted;
+			layer.wanted = next;
+			if (name === "border") Log.info(`[MMM-Ambience] Border: ${next?.name ?? "none"}`);
+			layer.box.style.opacity = 0;
+			clearTimeout(layer.timer);
+			layer.timer = setTimeout(() => this.build(name), wasEmpty ? 50 : Ambience.settings.fadeTime);
+		}
+	},
+
+	// Paint a layer again, for the size of the window
+	build (name) {
+		const layer = this.layers[name];
+		this.clear(name);
+		if (!layer.wanted) return;
+		this.size = { width: window.innerWidth, height: window.innerHeight };
+		try {
+			layer.painter = this[name](layer.wanted);
+		} catch (error) {
+			Log.error(`[MMM-Ambience] Can't draw the ${name}:`, error);
+			this.clear(name);
+			return;
+		}
+		if (name === "background") this.setTextColours(true);
+		this.showLabel(name);
+		layer.box.style.opacity = name === "border" ? Ambience.settings.borderBrightness : 1;
+		if (!this.paused) Ambience.clock.add(name, ...layer.painter);
+	},
+
+	rebuild () {
+		for (const name of Object.keys(this.layers)) {
+			// A layer that is fading out is painted for the new size at the end of that
+			if (this.layers[name].painter) this.build(name);
+		}
+	},
+
+	// Also called when a layer fails. It stays empty until something else has to be shown
+	clear (name) {
+		const layer = this.layers[name];
+		if (!layer) return;
+		if (Ambience.clock.layers.has(name)) Ambience.clock.remove(name);
+		layer.box.replaceChildren();
+		layer.painter = null;
+		if (name === "background") this.setTextColours(false);
+	},
+
+	// MagicMirror's greys are made for black. On a coloured background they need to be lighter
+	setTextColours (hasBackground) {
+		document.body.classList.toggle("ambience-screen", hasBackground && Ambience.settings.display === "screen");
+	},
+
+	// The name of the border, only in the demo
+	showLabel (name) {
+		const { box, wanted, painter } = this.layers[name];
+		if (name !== "border" || !painter) return;
+		const text = Ambience.chooser.label(wanted.border);
+		let label = box.querySelector(".ambience-label");
+		if (!text) {
+			label?.remove();
+			return;
+		}
+		if (!label) {
+			label = document.createElement("div");
+			label.className = "ambience-label";
+			box.append(label);
+		}
+		label.textContent = text;
+	},
+
+	newLayerCanvas (name, scale) {
 		const { width, height } = this.size;
 		const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(width * scale), height: Math.round(height * scale) });
-		(this.canvases[layer] ??= []).push(canvas);
-		this.wrapper.append(canvas);
+		this.layers[name].box.append(canvas);
 		const context = canvas.getContext("2d");
 		context.scale(scale, scale);	// from here on everything is in screen pixels
 		return context;
 	},
 
 	// Each of the next three makes one layer, and returns its speed and the function that draws a picture
-	background (name) {
+	background ({ name }) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("background", 1);
 		context.canvas.style.opacity = Ambience.settings.backgroundBrightness;
@@ -163,7 +295,7 @@ Module.register("MMM-Ambience", {
 		return [painter.fps, painter.draw];
 	},
 
-	overlay (name) {
+	overlay ({ name }) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("overlay", Ambience.settings.renderScale);
 		const painter = createOverlay(name, width, height, { count: Ambience.settings.snowflakes });
@@ -173,44 +305,33 @@ Module.register("MMM-Ambience", {
 		}];
 	},
 
-	border (name) {
-		const { width, height } = this.size;
+	border ({ name, border }) {
+		const { width, height } = this.size, { chooser } = Ambience;
 		const still = this.newLayerCanvas("border", 1);
 		const context = this.newLayerCanvas("border", Ambience.settings.renderScale);
-		const painter = createBorder(name, still, width, height);
+		const painter = createBorder(name, still, width, height, chooser.options(border));
 		const band = 110;	// nothing is drawn further from the edge, so only this part needs clearing
+		let begin = null;
 		return [painter.fps, (time) => {
+			begin ??= time;
 			context.clearRect(0, 0, width, band);
 			context.clearRect(0, height - band, width, band);
 			context.clearRect(0, band, band, height - 2 * band);
 			context.clearRect(width - band, band, band, height - 2 * band);
-			painter.draw(context, time, {});
+			painter.draw(context, time, chooser.state(border, time - begin));
 		}];
-	},
-
-	hideLayer (layer) {
-		for (const canvas of this.canvases[layer] ?? []) canvas.remove();
-		delete this.canvases[layer];
-		delete this.painters[layer];
-	},
-
-	play () {
-		if (this.paused) return;
-		for (const [layer, painter] of Object.entries(this.painters)) Ambience.clock.add(layer, ...painter);
-	},
-
-	pause () {
-		for (const layer of Object.keys(this.painters)) Ambience.clock.remove(layer);
 	},
 
 	// MagicMirror calls these when the module is hidden and shown
 	suspend () {
 		this.paused = true;
-		this.pause();
+		if (!Ambience.clock) return;
+		for (const [name, { painter }] of Object.entries(this.layers)) if (painter) Ambience.clock.remove(name);
 	},
 
 	resume () {
 		this.paused = false;
-		this.play();
+		if (!Ambience.clock) return;
+		for (const [name, { painter }] of Object.entries(this.layers)) if (painter) Ambience.clock.add(name, ...painter);
 	}
 });
