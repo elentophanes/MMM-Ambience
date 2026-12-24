@@ -1,10 +1,11 @@
 /* global TAU, seeded, newCanvas */
 /* Draws the overlays, in front of the text.
 
-   createOverlay(name, W, H, { count }) returns { fps, draw(c, t) }. t is the time in seconds, and the canvas is empty.
+   createOverlay(name, W, H, { count, speed }) returns { fps, draw(c, t) }. t is the time in seconds, and the canvas is empty.
+   speed: 1 is normal. Slower looks smoother with few pictures a second.
    Uses seeded() and newCanvas() from borders-draw.js. */
 
-function createOverlay(name, W, H, { count = 100 } = {}) {
+function createOverlay(name, W, H, { count = 100, speed = 1 } = {}) {
 	const rnd = seeded(1225), U = Math.min(W, H) / 1080;
 	const between = (a, b) => a + (b - a) * rnd();
 
@@ -38,7 +39,7 @@ function createOverlay(name, W, H, { count = 100 } = {}) {
 				image: isCrystal ? crystals[i % crystals.length] : dot,
 				size: (isCrystal ? 14 + 14 * near : 5 + 11 * near) * U,
 				alpha: isCrystal ? .75 : .4 + .5 * near,
-				speed: (32 + 75 * near) * U, x: rnd() * W, y: rnd() * H,
+				speed: (32 + 75 * near) * U * speed, x: rnd() * W, y: rnd() * H,
 				sway: between(8, 32) * U, v: between(.3, .9), p: rnd() * TAU, spin: isCrystal ? between(-.5, .5) : 0
 			};
 		});
@@ -56,7 +57,7 @@ function createOverlay(name, W, H, { count = 100 } = {}) {
 	}
 
 	// Petals or leaves that turn while they fall
-	function makeFalling(colours, small, large, slow, fast) {
+	function makeFalling(colours, small, large, slowest, fastest) {
 		const SIZE = 48;
 		const images = colours.map((colour) => {
 			const canvas = newCanvas(SIZE, SIZE), c = canvas.getContext("2d"), m = SIZE / 2;
@@ -65,7 +66,7 @@ function createOverlay(name, W, H, { count = 100 } = {}) {
 			return canvas;
 		});
 		const bits = Array.from({ length: count }, (_, i) => ({
-			image: images[i % images.length], size: between(small, large) * U, x: rnd() * W, y: rnd() * H, speed: between(slow, fast) * U,
+			image: images[i % images.length], size: between(small, large) * U, x: rnd() * W, y: rnd() * H, speed: between(slowest, fastest) * U * speed,
 			wind: between(8, 20) * U, sway: between(20, 50) * U, v: between(.5, .9), spin: between(.5, 1.1) * (rnd() < .5 ? -1 : 1), p: rnd() * TAU
 		}));
 		return { fps: 30, draw(c, t) {

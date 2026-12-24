@@ -1,7 +1,7 @@
 /* global TAU, seeded, newCanvas */
 /* The background "lake": a frozen lake in winter, in the light of the day, the dusk or the night.
 
-   makeLake(still, W, H, { isMirror, light }) works like createBackground() in backgrounds-draw.js, which calls it.
+   makeLake(still, W, H, { isMirror, light, isCalm }) works like createBackground() in backgrounds-draw.js, which calls it.
    Uses TAU, seeded() and newCanvas() from borders-draw.js. */
 
 const LAKE_LIGHT = {
@@ -25,7 +25,7 @@ const LAKE_LIGHT = {
 	}
 };
 
-function makeLake(still, W, H, { isMirror = false, light = "night" } = {}) {
+function makeLake(still, W, H, { isMirror = false, light = "night", isCalm = false } = {}) {
 	// On a mirror everything is dark and close to the bottom, and only the colour of the light changes
 	const look = isMirror ? "night" : light, P = { ...LAKE_LIGHT[look] };
 	if (isMirror) Object.assign(P, { sky: ["#000", "#000"], stars: 0, aurora: 0, lit: LAKE_LIGHT[light].lit, lamp: LAKE_LIGHT[light].lamp });
@@ -53,7 +53,7 @@ function makeLake(still, W, H, { isMirror = false, light = "night" } = {}) {
 		c.fillStyle = `rgba(225,235,255,${a * P.stars})`; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
 	}
 	// The northern lights: curtains of thin upright stripes that follow a slow curve, drawn small to make them soft
-	const top = Math.round(H * .565), clearSky = P.aurora ? newCanvas(W, top) : null;
+	const top = Math.round(H * .565), clearSky = P.aurora && !isCalm ? newCanvas(W, top) : null;		// for lights that move
 	const curtains = !P.aurora ? [] : [[.45, .25, "60,225,150", "110,90,220", .30, 0], [.36, .2, "50,200,160", "150,80,200", .17, 2.1], [.50, .13, "90,235,150", "60,170,200", .22, 4]].map(([base, height, colour, high, power, phase]) => {
 		const k = 6, small = newCanvas(Math.ceil(W * 1.2 / k), Math.ceil(H * .6 / k)), g2 = small.getContext("2d");
 		for (let x = 0; x < small.width; x++) {
@@ -73,7 +73,8 @@ function makeLake(still, W, H, { isMirror = false, light = "night" } = {}) {
 		}
 		c.restore();
 	};
-	if (clearSky) { clearSky.getContext("2d").drawImage(c.canvas, 0, 0, W, top, 0, 0, W, top); drawCurtains(0); }
+	clearSky?.getContext("2d").drawImage(c.canvas, 0, 0, W, top, 0, 0, W, top);
+	if (P.aurora) drawCurtains(0);
 	if (P.sun) glow(P.sun.x * W, H * .605, 620 * U, P.sun.colour, P.sun.alpha, .62);
 
 	/* ---------- Mountains ---------- */

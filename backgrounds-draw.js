@@ -1,14 +1,15 @@
 /* global TAU, seeded, newCanvas, makeLake, makeSeason */
 /* Draws the backgrounds, behind the text.
 
-   createBackground(name, still, W, H, { display, light }) paints the canvas "still" once, and returns { fps, draw(t) } for the
+   createBackground(name, still, W, H, { display, light, isCalm }) paints the canvas "still" once, and returns { fps, draw(t) } for the
    few small parts that change. They are painted on the same canvas, so a background needs only one.
    display "screen": full colour. "mirror": only light on black, near the bottom, so the rest keeps reflecting.
    light: "day", "dusk" or "night". For "lake", which is in lake-draw.js, and
    "spring", "summer" and "autumn", which are in seasons-draw.js. "hills" is always at night.
+   isCalm: the northern lights stand still, because painting them again takes a slow computer too long.
    Uses seeded() and newCanvas() from borders-draw.js. */
 
-function createBackground(name, still, W, H, { display = "mirror", light = "night" } = {}) {
+function createBackground(name, still, W, H, { display = "mirror", light = "night", isCalm = false } = {}) {
 	const isMirror = display === "mirror";
 	const c = still, rnd = seeded(2412), U = Math.min(W, H) / 1080;		// U: sizes grow with the screen
 	const between = (a, b) => a + (b - a) * rnd();
@@ -162,7 +163,7 @@ function createBackground(name, still, W, H, { display = "mirror", light = "nigh
 	}
 
 	const season = () => makeSeason(still, W, H, name, { isMirror, light });
-	return { hills: makeHills, lake: () => makeLake(still, W, H, { isMirror, light }), spring: season, summer: season, autumn: season }[name]();
+	return { hills: makeHills, lake: () => makeLake(still, W, H, { isMirror, light, isCalm }), spring: season, summer: season, autumn: season }[name]();
 }
 
 // Used by another file on the page. This line is for tools that load the file with require()

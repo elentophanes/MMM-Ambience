@@ -1,6 +1,6 @@
 {
   "name": "mmm-ambience",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "MagicMirror² module with a background, an overlay and a border that belong together",
   "keywords": [
     "magicmirror",

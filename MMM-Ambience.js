@@ -1,4 +1,4 @@
-/* global LayerClock, BordersCalendar, BorderChooser, createBackground, createVisitor, createOverlay, createBorder, MM */
+/* global LayerClock, BordersCalendar, BorderChooser, createBackground, createVisitor, createOverlay, createBorder, newCanvas, MM */
 /* MMM-Ambience: a background, an overlay and a border that belong together, and follow the calendar.
 
    The module is in the config twice: at fullscreen_below for the background, and at fullscreen_above for the overlay and
@@ -8,6 +8,7 @@ const Ambience = {
 	defaults: {
 		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter", "spring", "summer", "autumn" or "none"
 		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Not for Christmas
+		quality: "auto",	// "full", or "light" for a computer without graphics acceleration. "auto" finds out which one fits
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
 		layers: ["background", "overlay", "border"],	// leave one out to turn it off
 		backgroundBrightness: 1,	// 0 to 1
@@ -75,6 +76,10 @@ const Ambience = {
 		none: { background: { show: "none" }, overlay: { show: "none" } }
 	},
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
+	// The light quality. Without graphics acceleration every see-through canvas over the whole screen costs a lot, so the
+	// border and the overlay share one there: the layer "front". The snow is slower, because that hides the lower speed
+	light: { maxFps: 15, snowflakes: 0.6, speed: 0.6, renderScale: 1 },
+	isLight: false,
 	parts: [],	// the one or two copies of the module on this page
 	settings: null,
 	clock: null,
@@ -95,6 +100,7 @@ const Ambience = {
 		const between = (low, high) => (value) => typeof value === "number" && value >= low && value <= high;
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
 		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
+		check("quality", (value) => ["auto", "full", "light"].includes(value), "one of: auto, full, light");
 		check("display", (value) => ["mirror", "screen"].includes(value), "\"mirror\" or \"screen\"");
 		check("layers", (value) => Array.isArray(value) && value.every((layer) => defaults.layers.includes(layer)), `a list of: ${defaults.layers.join(", ")}`);
 		check("backgroundBrightness", between(0, 1), "a number from 0 to 1");
@@ -107,11 +113,21 @@ const Ambience = {
 		return settings;
 	},
 
+	// Is there a graphics chip that helps? Without one the browser refuses this kind of canvas, or offers a slow imitation
+	hasAcceleration () {
+		const context = document.createElement("canvas").getContext("webgl", { failIfMajorPerformanceCaveat: true });
+		context?.getExtension("WEBGL_lose_context")?.loseContext();	// it was only a question, so give it back
+		return Boolean(context);
+	},
+
 	// Called by each copy when MagicMirror has put everything on the page. Only the first call does something
 	begin () {
 		if (this.settings) return;
 		this.settings = this.readSettings();
-		this.clock = new LayerClock({ maxFps: this.settings.maxFps, onError: (name, error) => {
+		const { quality } = this.settings;
+		this.isLight = quality === "light" || (quality === "auto" && !this.hasAcceleration());
+		if (this.isLight && quality === "auto") Log.info("[MMM-Ambience] No graphics acceleration, so this is the light quality. See the README.");
+		this.clock = new LayerClock({ maxFps: this.isLight ? Math.min(this.settings.maxFps, this.light.maxFps) : this.settings.maxFps, onError: (name, error) => {
 			Log.error(`[MMM-Ambience] The ${name} failed and is switched off until the next change:`, error);
 			for (const part of this.parts) name === "visitor" ? part.endVisit() : part.clear(name);
 		} });
@@ -174,6 +190,10 @@ const Ambience = {
 			overlay: overlay.show !== "none" && { key: `${overlay.show}|${overlay.amount}`, name: overlay.show, amount: overlay.amount ?? 1 },
 			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
+		if (this.isLight) {
+			const { border: one, overlay: two } = Object.fromEntries(["border", "overlay"].map((name) => [name, this.settings.layers.includes(name) && wanted[name]]));
+			wanted.front = (one || two) && { ...one, key: `${one && one.key}|${two && two.key}`, name: one ? one.name : "none", overlay: two };
+		}
 		for (const part of this.parts) part.changeLayers(wanted);
 		this.sendVisitor();
 	},
@@ -223,7 +243,7 @@ const Ambience = {
 		document.body.append(meter);
 		setInterval(() => {
 			const { layers, screen, longest } = this.clock.measure();
-			meter.textContent = [...Object.entries(layers).map(([name, { fps, wanted }]) => `${name} ${fps.toFixed(1)}/${wanted.toFixed(0)}`), `screen ${screen.toFixed(1)}`, `longest ${longest.toFixed(0)} ms`].join("  ");
+			meter.textContent = [this.isLight ? "light" : "full", ...Object.entries(layers).map(([name, { fps, wanted }]) => `${name} ${fps.toFixed(1)}/${wanted.toFixed(0)}`), `screen ${screen.toFixed(1)}`, `longest ${longest.toFixed(0)} ms`].join("  ");
 		}, 5000);
 	}
 };
@@ -268,8 +288,9 @@ Module.register("MMM-Ambience", {
 	// Make an empty box for each layer. They keep their order, and each of them fades on its own
 	prepare () {
 		const { layers, fadeTime } = Ambience.settings;
-		for (const name of Ambience.places[this.data.position]) {
-			if (!layers.includes(name)) continue;
+		let names = Ambience.places[this.data.position].filter((name) => layers.includes(name));
+		if (Ambience.isLight && names.length && !names.includes("background")) names = ["front"];
+		for (const name of names) {
 			const box = document.createElement("div");
 			box.className = "ambience-layer";
 			box.style.transition = `opacity ${fadeTime}ms`;
@@ -293,7 +314,7 @@ Module.register("MMM-Ambience", {
 				this.crossfade();
 				continue;
 			}
-			if (name === "border") Log.info(`[MMM-Ambience] Border: ${next?.name ?? "none"}`);
+			if (name === "border" || name === "front") Log.info(`[MMM-Ambience] Border: ${next?.name ?? "none"}`);
 			layer.box.style.opacity = 0;
 			clearTimeout(layer.timer);
 			layer.timer = setTimeout(() => this.build(name), wasEmpty ? 50 : Ambience.settings.fadeTime);
@@ -392,7 +413,7 @@ Module.register("MMM-Ambience", {
 	// The name of the border, only in the demo
 	showLabel (name) {
 		const { box, wanted, painter } = this.layers[name];
-		if (name !== "border" || !painter) return;
+		if (!painter || !wanted?.border) return;	// only the border has a name
 		const text = Ambience.chooser.label(wanted.border);
 		let label = box.querySelector(".ambience-label");
 		if (!text) {
@@ -421,7 +442,7 @@ Module.register("MMM-Ambience", {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("background", 1);
 		context.canvas.style.opacity = Ambience.settings.backgroundBrightness;
-		const painter = createBackground(name, context, width, height, { display: Ambience.settings.display, light });
+		const painter = createBackground(name, context, width, height, { display: Ambience.settings.display, light, isCalm: Ambience.isLight });
 		return [painter.fps, painter.draw];
 	},
 
@@ -435,28 +456,65 @@ Module.register("MMM-Ambience", {
 		}];
 	},
 
+	// The light quality: the border and the overlay together on one canvas
+	front ({ name, border, skyline, overlay }) {
+		const { width, height } = this.size, { chooser, settings, light } = Ambience;
+		const context = this.newLayerCanvas("front", light.renderScale);
+		const falling = overlay ? createOverlay(overlay.name, width, height, { count: Math.round(settings.snowflakes * overlay.amount * light.snowflakes), speed: light.speed }) : null;
+		if (!border) return [falling.fps, (time) => { context.clearRect(0, 0, width, height); falling.draw(context, time); }];
+		// The part of the border that stands still is not on the page, but copied from here
+		const still = newCanvas(width, height).getContext("2d"), painter = createBorder(name, still, width, height, chooser.options(border));
+		if (name === "fireflies" && skyline) still.clearRect(width - 82, 0, 82, 80);	// its moon
+		else if (skyline) this.fadeBelowSky(still, height * skyline);
+		let begin = null;
+		return [Math.max(painter.fps, falling ? falling.fps : 0), (time) => {
+			begin ??= time;
+			context.clearRect(0, 0, width, height);
+			context.save();
+			if (name === "stars" && skyline) this.clipToSky(context, height * skyline);
+			painter.draw(context, time, chooser.state(border, time - begin));
+			context.restore();
+			context.save();
+			context.globalCompositeOperation = "destination-over";	// the part that stands still goes underneath
+			context.globalAlpha = still.canvas.style.opacity || 1;	// the weather glow breathes this way
+			for (const [x, y, w, h] of this.edges(110)) context.drawImage(still.canvas, x, y, w, h, x, y, w, h);
+			if (settings.borderBrightness < 1) {
+				context.globalCompositeOperation = "destination-in";	// keeps this much of what is there
+				context.globalAlpha = settings.borderBrightness;
+				context.fillRect(0, 0, width, height);
+			}
+			context.restore();
+			falling?.draw(context, time);
+		}];
+	},
+
+	// The strips along the four sides, as [x, y, width, height]. A border draws nothing further from the edge
+	edges (band) {
+		const { width, height } = this.size;
+		return [[0, 0, width, band], [0, height - band, width, band], [0, band, band, height - 2 * band], [width - band, band, band, height - 2 * band]];
+	},
+
 	border ({ name, border, skyline }) {
 		const { width, height } = this.size, { chooser } = Ambience;
 		const still = this.newLayerCanvas("border", 1);
 		const context = this.newLayerCanvas("border", Ambience.settings.renderScale);
 		const painter = createBorder(name, still, width, height, chooser.options(border));
 		if (name === "fireflies" && skyline) still.clearRect(width - 82, 0, 82, 80);	// its moon
-		else if (skyline) this.keepInSky(still, context, height * skyline);
-		const band = 110;	// nothing is drawn further from the edge, so only this part needs clearing
+		else if (skyline) {
+			this.fadeBelowSky(still, height * skyline);
+			this.clipToSky(context, height * skyline);
+		}
 		let begin = null;
 		return [painter.fps, (time) => {
 			begin ??= time;
-			context.clearRect(0, 0, width, band);
-			context.clearRect(0, height - band, width, band);
-			context.clearRect(0, band, band, height - 2 * band);
-			context.clearRect(width - band, band, band, height - 2 * band);
+			for (const edge of this.edges(110)) context.clearRect(...edge);
 			painter.draw(context, time, chooser.state(border, time - begin));
 		}];
 	},
 
 	// For the starry border: nothing below the skyline, and without its moon, because many mirrors already show the real one.
 	// Done here and not in borders-draw.js, which MMM-SeasonalBorders uses too
-	keepInSky (still, moving, bottom) {
+	fadeBelowSky (still, bottom) {
 		const { width, height } = this.size;
 		const fade = still.createLinearGradient(0, bottom * 0.85, 0, bottom);
 		fade.addColorStop(0, "rgba(0,0,0,0)");
@@ -466,6 +524,10 @@ Module.register("MMM-Ambience", {
 		still.fillStyle = fade;
 		still.fillRect(0, bottom * 0.85, width, height);
 		still.restore();
+	},
+
+	clipToSky (moving, bottom) {
+		const { width } = this.size;
 		moving.beginPath();
 		moving.rect(0, 0, width, bottom);
 		moving.rect(width - 110, 14, 96, 96);	// the moon with its glow. "evenodd" makes this a hole

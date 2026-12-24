@@ -5,7 +5,7 @@ a background behind the text, an overlay in front of it, and a border around the
 
 The border changes with the seasons, the holidays and the time of day. The background and the overlay come with a scene.
 
-**An early version, for testing.** It has a scene for Christmas and one for each season. If the border is all you want, use
+It has a scene for Christmas and one for each season. If the border is all you want, use
 [MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders).
 
 **Christmas:** snowy hills and falling snow. It comes with the Christmas borders of the calendar, from 1 December to 6 January, or 13 January with a
@@ -65,7 +65,7 @@ one of the two. Then restart MagicMirror.
 If you use MMM-SeasonalBorders or MMM-OverlayEffects, set `disabled: true` on them, or you get two borders and double snow.
 With a module that switches pages, show both entries on every page.
 
-On a Raspberry Pi, also [turn on graphics acceleration](#on-a-raspberry-pi-turn-on-graphics-acceleration).
+On a Raspberry Pi it looks best with [graphics acceleration](#on-a-raspberry-pi-turn-on-graphics-acceleration) turned on.
 
 ## Update
 
@@ -83,6 +83,7 @@ Then restart MagicMirror.
 | `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` always shows that one |
 | `light` | `"auto"` | For the four seasons. `"auto"` follows the sun. `"day"`, `"dusk"` or `"night"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
+| `quality` | `"auto"` | `"full"`, or `"light"` for a computer without graphics acceleration. `"auto"` finds out which one fits, see [below](#on-a-raspberry-pi-turn-on-graphics-acceleration) |
 | `layers` | `["background", "overlay", "border"]` | Leave one out to turn it off |
 | `backgroundBrightness` | `1` | 0 to 1 |
 | `borderBrightness` | `1` | 0 to 1 |
@@ -91,7 +92,7 @@ Then restart MagicMirror.
 | `renderScale` | `0.75` | 0.25 to 1, for the moving parts. Lower is lighter but softer |
 | `maxFps` | `30` | Pictures a second, for the fastest layer |
 | `fadeTime` | `1500` | Milliseconds, when something appears or disappears |
-| `speedMeter` | `false` | Shows at the top how many pictures a second each layer gets, and how many it wants |
+| `speedMeter` | `false` | Shows at the top which quality is used, how many pictures a second each layer gets, and how many it wants |
 
 ### The calendar and the borders
 
@@ -132,13 +133,20 @@ The border has its own messages, the same as [in MMM-SeasonalBorders](https://gi
 
 ## On a Raspberry Pi: turn on graphics acceleration
 
-MagicMirror turns off the graphics chip by default, and then this module is too heavy for a Raspberry Pi 4. Measured on
-one, with a screen of 1080 x 1920, MagicMirror 2.38.0 and about 25 other modules:
+MagicMirror turns off the graphics chip by default. The module notices that, and then uses the light quality: 15 pictures a
+second at most, fewer and slower snowflakes, petals and leaves, and northern lights that stand still. The border and the
+overlay also fade out and in together when one of them changes.
 
-| Graphics acceleration | Pictures a second |
-|---|---|
-| Off, the default | 8 |
-| On | 30, the maximum |
+With the graphics chip turned on you get the full quality. Measured on a Raspberry Pi 4, with a screen of 1080 x 1920,
+MagicMirror 2.38.0 and about 25 other modules, all in full quality:
+
+| Graphics acceleration | Scene | Pictures a second |
+|---|---|---|
+| Off, the default | Christmas | 8 |
+| On | Christmas | 20 to 30. 30 is the maximum |
+| On | Winter night, with northern lights | 24 |
+
+These are single measurements with different versions of the module, so expect some difference on your screen.
 
 To turn it on, start MagicMirror with `ELECTRON_ENABLE_GPU=1`. With pm2, where `MagicMirror` is the name in your pm2 list:
 
@@ -173,6 +181,14 @@ The module itself needs no packages. To check the code with ESLint, run `npm ins
 - `node --run test`: run the tests
 - `node --run lint`: check the code
 - `node --run lint:fix`: fix what can be fixed automatically
+
+## Credits
+
+The coloured Christmas lights (`xmas`) are inspired by
+[MMM-OverlayEffects](https://github.com/bl8demast3r/MMM-OverlayEffects) by bl8demast3r (MIT), and use its six
+colours. The drawing code was written for this module and MMM-SeasonalBorders.
+
+Designed and tested by Elentophanes. The code was written with the help of Claude, an AI model by Anthropic.
 
 ## License
 

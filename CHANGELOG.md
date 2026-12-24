@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (2026-12-24)
+
+- New setting `quality`, with a light version for a computer without graphics acceleration, such as a Raspberry Pi with
+  MagicMirror's default settings. It needs about a quarter of the processor time. `"auto"`, the default, finds out which one fits
+- The speed meter shows which quality is used
+- README: newer speed measurements, and credits
+
 ## 0.5.1 (2026-12-23)
 
 Nothing changes on the mirror. This version follows the rules of MagicMirror's module check: sections for installing,
