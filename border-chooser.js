@@ -45,6 +45,18 @@ class BorderChooser {
 		this.startDemo(this.config.demo);
 	}
 
+	// Call run() after this many milliseconds, however long. A timer of the browser can't hold more than almost 25 days, and
+	// ends at once when it gets more, so a longer time goes in parts. Returns { cancel }
+	static later (ms, run) {
+		let timer;
+		const wait = (left) => {
+			const part = Math.min(left, 2 ** 31 - 1);
+			timer = setTimeout(() => left > part ? wait(left - part) : run(), part);
+		};
+		wait(ms);
+		return { cancel: () => clearTimeout(timer) };
+	}
+
 	isBorder (name) {
 		return name === "none" || BordersCalendar.names.includes(name);
 	}
@@ -111,10 +123,10 @@ class BorderChooser {
 				return;
 			}
 			this.override = { border: payload.border, presents: payload.presents, country: payload.country };
-			clearTimeout(this.overrideTimer);
+			this.overrideTimer?.cancel();
 			if (payload.minutes > 0) {
 				const length = payload.minutes * 60 * 1000;
-				this.overrideTimer = setTimeout(() => this.clearOverride(), length);
+				this.overrideTimer = BorderChooser.later(length, () => this.clearOverride());
 				// A daily border plays once, spread over these minutes
 				if (BordersCalendar.daily.includes(payload.border)) Object.assign(this.override, { start: Date.now(), end: Date.now() + length });
 			}
@@ -129,7 +141,7 @@ class BorderChooser {
 	}
 
 	clearOverride () {
-		clearTimeout(this.overrideTimer);
+		this.overrideTimer?.cancel();
 		this.override = null;
 		this.onChange();
 	}

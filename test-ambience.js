@@ -1,0 +1,340 @@
+/* Tests for what MMM-Ambience.js decides: the schedules, the messages, the quality and the visitor.
+   The drawing, and what the browser says about its graphics chip, are not tested here. Run them with: node --run test */
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const BordersCalendar = require("./borders-calendar.js");
+
+const scripts = ["border-chooser.js", "MMM-Ambience.js"].map((name) => new vm.Script(fs.readFileSync(path.join(__dirname, name), "utf8")));
+const plain = (value) => JSON.parse(JSON.stringify(value));	// objects from another context are never deepEqual
+const north = { lat: 51.48, lon: 0 }, south = { lat: -33.9, lon: 18.4 };
+const longestTimer = 2 ** 31 - 1;	// ms, almost 25 days. The browser can't hold more, and then calls the function at once
+
+/* Start the module on a pretend page, where time only passes with wait(). Every call has its own copy of everything.
+   hasChip: what the pretend browser says about graphics acceleration. positions: where the module is in the config */
+function start (config = {}, { hasChip = true, positions = ["fullscreen_below", "fullscreen_above"] } = {}) {
+	const log = { info: [], warn: [], error: [] }, timers = new Map(), visits = [], asked = [], clocks = [];
+	let definition, time = 0, id = 0;
+	const element = () => ({
+		style: {},
+		append () {},
+		getContext (...question) {
+			asked.push(question);
+			return hasChip ? { getExtension: () => null } : null;
+		}
+	});
+	const context = vm.createContext({
+		BordersCalendar,
+		LayerClock: class { constructor (options) { clocks.push(options); } },
+		Module: { register: (name, module) => { definition = module; } },
+		Log: Object.fromEntries(Object.entries(log).map(([kind, lines]) => [kind, (...words) => lines.push(words.join(" "))])),
+		document: { createElement: element },
+		window: { addEventListener () {} },
+		performance: { now: () => time },
+		setInterval () {},	// the look at every minute. The tests call refresh() themselves
+		clearInterval () {},
+		setTimeout: (run, ms) => { timers.set(++id, { run, at: time + (ms > longestTimer ? 0 : ms) }); return id; },
+		clearTimeout: (number) => timers.delete(number)
+	});
+	for (const script of scripts) script.runInContext(context);
+	const Ambience = vm.runInContext("Ambience", context);
+	const parts = positions.map((position, i) => {
+		const part = Object.assign(Object.create(definition), {
+			data: { position },
+			config: i === 0 ? config : {},
+			changeLayers (wanted) { this.wanted = plain(wanted); },	// remember it, instead of drawing it
+			startVisit (name) { return position === "fullscreen_below" && Boolean(visits.push(name)); }
+		});
+		part.start();
+		part.getDom();
+		return part;
+	});
+	const send = (notification, payload) => { for (const part of parts) part.notificationReceived(notification, payload); };
+	send("DOM_OBJECTS_CREATED");
+	return {
+		Ambience, parts, log, timers, visits, asked, clocks, send,
+		now: () => {	// "background overlay border"
+			const { background, overlay, border } = parts[0].wanted;
+			return [background, overlay, border].map((layer) => layer ? layer.name : "none").join(" ");
+		},
+		scene () { return this.now().split(" ").slice(0, 2).join(" "); },
+		goTo (date) { Ambience.chooser.config.testDate = date; Ambience.refresh(); },
+		wait (minutes) {
+			const end = time + minutes * 60000;
+			const next = () => [...timers].filter(([, { at }]) => at <= end).sort(([, a], [, b]) => a.at - b.at)[0];
+			for (let timer = next(); timer; timer = next()) {
+				const [number, { run, at }] = timer;
+				timers.delete(number);
+				time = at;
+				run();
+			}
+			time = end;
+		}
+	};
+}
+
+// The first day of every scene in a year
+function year (number, config) {
+	const page = start({ testDate: `${number}-01-01`, ...config }), found = {};
+	let last = null;
+	for (let day = new Date(Date.UTC(number, 0, 1)); day.getUTCFullYear() === number; day.setUTCDate(day.getUTCDate() + 1)) {
+		const date = day.toISOString().slice(0, 10);
+		page.goTo(date);
+		if (page.scene() !== last) found[date.slice(5)] = last = page.scene();
+	}
+	assert.deepEqual(page.log.error, []);
+	return found;
+}
+
+test("the scenes of a year, in the north", () => {
+	const expected = { "01-01": "hills snow", "01-07": "lake snow", "03-01": "spring petals", "06-01": "summer none", "09-01": "autumn leaves", "12-01": "hills snow" };
+	assert.deepEqual(year(2027, north), expected);
+	assert.deepEqual(year(2028, north), expected);	// has a 29 February
+	assert.deepEqual(year(2027, {}), expected);	// without a place
+	const nordic = { ...expected, "01-14": "lake snow" };
+	delete nordic["01-07"];
+	assert.deepEqual(year(2027, { ...north, calendar: "swedish" }), nordic);
+});
+
+test("the scenes of a year, half a year later in the south", () => {
+	const expected = { "01-01": "hills snow", "01-07": "summer none", "03-01": "autumn leaves", "06-01": "lake snow", "09-01": "spring petals", "12-01": "hills snow" };
+	assert.deepEqual(year(2027, south), expected);
+	assert.deepEqual(year(2028, south), expected);
+});
+
+test("the Christmas scene stays when another border takes over", () => {
+	const page = start({ ...north, daily: { during: "all" }, trainDays: ["12-10"], testDate: "2027-12-05T23:30" });
+	assert.equal(page.now(), "hills snow stars");
+	page.goTo("2027-12-10");
+	assert.equal(page.now(), "hills snow railway");
+	assert.equal(start({ ...north, border: "frost", testDate: "2027-12-05" }).now(), "hills snow frost");
+});
+
+test("no scene on a day without a border in someone's own calendar", () => {
+	const page = start({ ...north, schedule: [{ border: "none", from: "07-01", to: "07-02" }], daily: { during: "never" }, testDate: "2027-07-01" });
+	assert.equal(page.now(), "none none none");
+	page.goTo("2027-07-03");
+	assert.equal(page.now(), "summer none none");
+});
+
+test("the setting scene goes before the calendar", () => {
+	for (const [scene, expected] of Object.entries({ christmas: "hills snow", winter: "lake snow", spring: "spring petals", summer: "summer none", autumn: "autumn leaves", none: "none none" })) {
+		assert.equal(start({ ...north, scene, testDate: "2027-12-20" }).scene(), expected);
+	}
+	const page = start({ ...north, scene: "wrong", testDate: "2027-12-20" });	// a mistake is reported, and the calendar is used
+	assert.equal(page.scene(), "hills snow");
+	assert.equal(page.log.error.length, 1);
+});
+
+test("the amount of snow, petals and leaves", () => {
+	const page = start({ ...north });
+	for (const [date, amount] of [["2027-12-20", 1], ["2027-02-01", 0.6], ["2027-04-01", 0.35], ["2027-10-01", 0.35]]) {
+		page.goTo(date);
+		assert.equal(page.parts[0].wanted.overlay.amount, amount, date);
+	}
+});
+
+test("the light follows the sun, unless it is chosen, and Christmas has none", () => {
+	const page = start({ ...north, testDate: "2027-07-10T12:00" }), light = () => page.parts[0].wanted.background.light;
+	assert.equal(light(), "day");
+	page.goTo("2027-07-10T00:30");
+	assert.equal(light(), "night");
+	page.goTo("2027-12-20T12:00");
+	assert.equal(light(), undefined);
+	assert.equal(start({ ...north, light: "dusk", testDate: "2027-07-10T12:00" }).parts[0].wanted.background.light, "dusk");
+});
+
+test("fireflies wait for the dusk, unless they are chosen or there is no background", () => {
+	const quiet = { ...north, daily: { during: "never" }, testDate: "2027-07-10T12:00" };
+	const page = start(quiet);
+	assert.notEqual(page.now(), "summer none fireflies");
+	page.goTo("2027-07-10T23:30");
+	assert.equal(page.now(), "summer none fireflies");
+	page.goTo("2027-07-10T12:00");
+	page.send("SEASONAL_BORDER_SET", { border: "fireflies" });
+	assert.equal(page.now(), "summer none fireflies");
+	assert.equal(start({ ...quiet, border: "fireflies" }).now(), "summer none fireflies");
+	assert.equal(start({ ...quiet, layers: ["border"] }).now(), "none none fireflies");
+});
+
+test("a message changes one layer or both, until its reset", () => {
+	const page = start({ ...north, testDate: "2027-12-20" });
+	page.send("AMBIENCE_BACKGROUND_SET", { background: "summer" });
+	assert.equal(page.scene(), "summer snow");
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: "leaves" });
+	assert.equal(page.scene(), "summer leaves");
+	page.send("AMBIENCE_BACKGROUND_RESET");
+	assert.equal(page.scene(), "hills leaves");	// the other one stays
+	page.send("AMBIENCE_OVERLAY_RESET");
+	assert.equal(page.scene(), "hills snow");
+	page.send("AMBIENCE_SCENE_SET", { scene: "spring" });
+	assert.equal(page.scene(), "spring petals");
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: "none" });
+	assert.equal(page.scene(), "spring none");
+	page.send("AMBIENCE_SCENE_RESET");
+	assert.equal(page.scene(), "hills snow");
+	page.wait(60 * 24 * 365);
+	assert.equal(page.scene(), "hills snow");
+});
+
+test("every scene, background and overlay can be asked for, also when a scene is set", () => {
+	const page = start({ ...north, scene: "autumn" }), { scenes, backgrounds, overlays } = page.Ambience;
+	for (const [scene, { background, overlay }] of Object.entries(scenes)) {
+		page.send("AMBIENCE_SCENE_SET", { scene });
+		assert.equal(page.scene(), `${background.show} ${overlay.show}`);
+	}
+	for (const background of [...Object.keys(backgrounds), "none"]) {
+		page.send("AMBIENCE_BACKGROUND_SET", { background });
+		assert.equal(page.scene().split(" ")[0], background);
+	}
+	for (const overlay of [...overlays, "none"]) {
+		page.send("AMBIENCE_OVERLAY_SET", { overlay });
+		assert.equal(page.scene().split(" ")[1], overlay);
+	}
+	assert.deepEqual([page.log.warn, page.log.error], [[], []]);
+});
+
+test("a message with minutes ends by itself, and a new message starts its own time", () => {
+	const page = start({ ...north, testDate: "2027-12-20" });
+	page.send("AMBIENCE_SCENE_SET", { scene: "summer", minutes: 30 });
+	page.wait(29);
+	assert.equal(page.scene(), "summer none");
+	page.wait(1);
+	assert.equal(page.scene(), "hills snow");
+
+	page.send("AMBIENCE_BACKGROUND_SET", { background: "lake", minutes: 10 });
+	page.wait(5);
+	page.send("AMBIENCE_BACKGROUND_SET", { background: "autumn", minutes: 10 });
+	page.wait(6);	// the time of the first message is over
+	assert.equal(page.scene(), "autumn snow");
+	page.send("AMBIENCE_BACKGROUND_SET", { background: "spring" });	// no minutes: it stays
+	page.wait(100);
+	assert.equal(page.scene(), "spring snow");
+
+	page.send("AMBIENCE_SCENE_SET", { scene: "summer", minutes: 10 });
+	page.send("AMBIENCE_BACKGROUND_SET", { background: "lake", minutes: 20 });
+	page.wait(10);
+	assert.equal(page.scene(), "lake snow");	// each layer has its own time
+	page.wait(10);
+	assert.equal(page.scene(), "hills snow");
+	assert.equal(page.timers.size, 0);
+});
+
+test("a wrong message changes nothing, and is reported", () => {
+	const page = start({ ...north, testDate: "2027-12-20" });
+	const wrong = [
+		["AMBIENCE_SCENE_SET", { scene: "hills" }], ["AMBIENCE_SCENE_SET", { background: "lake" }], ["AMBIENCE_SCENE_SET", undefined], ["AMBIENCE_SCENE_SET", null],
+		["AMBIENCE_SCENE_SET", { scene: "constructor" }], ["AMBIENCE_BACKGROUND_SET", { background: "snow" }], ["AMBIENCE_BACKGROUND_SET", "lake"], ["AMBIENCE_OVERLAY_SET", { overlay: 3 }]
+	];
+	for (const [i, message] of wrong.entries()) {
+		page.send(...message);
+		assert.equal(page.scene(), "hills snow", JSON.stringify(message));
+		assert.equal(page.log.warn.length, i + 1, "once, although both copies of the module get the message");
+	}
+	for (const name of ["AMBIENCE_SCENE", "AMBIENCE_SCENE_SET_NOW", "MY_AMBIENCE_SCENE_SET", "AMBIENCE_BORDER_SET", "CLOCK_MINUTE"]) page.send(name, { scene: "summer" });	// not ours
+	assert.equal(page.scene(), "hills snow");
+	assert.equal(page.log.warn.length, wrong.length);
+});
+
+test("the amount in a message, where a mistake counts as left out", () => {
+	const page = start({ ...north });
+	for (const [amount, expected] of [[0.35, 0.35], [0, 0], [5, 5], ["0.5", 0.5], [undefined, 1], [null, 1], ["", 1], [-1, 1], [6, 1], ["much", 1]]) {
+		page.send("AMBIENCE_OVERLAY_SET", { overlay: "leaves", amount });
+		assert.equal(page.parts[0].wanted.overlay.amount, expected, String(amount));
+	}
+});
+
+test("a message can last longer than a timer of the browser", () => {
+	const page = start({ ...north, testDate: "2027-12-20" }), day = 60 * 24;
+	const before = page.now();
+	for (const days of [24, 25, 30, 100]) {
+		page.send("AMBIENCE_SCENE_SET", { scene: "summer", minutes: days * day });
+		page.send("SEASONAL_BORDER_SET", { border: "clover", minutes: days * day });
+		page.wait(days * day - 1);
+		assert.equal(page.now(), "summer none clover", `${days} days`);
+		page.wait(1);
+		assert.equal(page.now(), before, `${days} days`);
+	}
+	page.send("AMBIENCE_SCENE_SET", { scene: "summer", minutes: 100 * day });
+	page.send("SEASONAL_BORDER_SET", { border: "clover", minutes: 100 * day });
+	page.wait(60 * day);	// in a later part of the time a new message or a reset still stops it
+	page.send("AMBIENCE_SCENE_SET", { scene: "autumn" });
+	page.send("SEASONAL_BORDER_RESET");
+	assert.equal(page.timers.size, 0);
+	page.wait(60 * day);
+	assert.equal(page.scene(), "autumn leaves");
+});
+
+test("the messages for the border arrive, and leave the scene alone", () => {
+	const page = start({ ...north, testDate: "2027-12-20" });
+	const border = page.now().split(" ")[2];
+	page.send("SEASONAL_BORDER_SET", { border: "clover" });
+	assert.equal(page.now(), "hills snow clover");
+	page.send("AMBIENCE_SCENE_SET", { scene: "summer" });
+	assert.equal(page.now(), "summer none clover");
+	page.send("SEASONAL_BORDER_RESET");
+	assert.equal(page.now(), `summer none ${border}`);
+});
+
+test("quality auto asks the browser, and the others don't", () => {
+	const isLight = (quality, hasChip) => {
+		const page = start({ quality }, { hasChip });
+		assert.equal(page.asked.length, quality === "auto" ? 1 : 0, quality);
+		assert.equal(page.log.info.some((line) => line.includes("light quality")), quality === "auto" && !hasChip);
+		return page.Ambience.isLight;
+	};
+	assert.equal(isLight("auto", true), false);
+	assert.equal(isLight("auto", false), true);
+	assert.equal(isLight("full", false), false);
+	assert.equal(isLight("light", true), true);
+	const page = start({}, { hasChip: false });	// auto is the default
+	assert.equal(page.Ambience.isLight, true);
+	assert.deepEqual(plain(page.asked), [["webgl", { failIfMajorPerformanceCaveat: true }]]);	// a slow imitation doesn't count
+	const wrong = start({ quality: "best" }, { hasChip: false });	// a mistake is reported, and auto is used
+	assert.equal(wrong.Ambience.isLight, true);
+	assert.equal(wrong.log.error.length, 1);
+});
+
+test("the light quality is slower, with the border and the overlay in one layer", () => {
+	const page = (config) => start({ ...north, testDate: "2027-12-20", ...config });
+	const speed = (config) => page(config).clocks[0].maxFps;
+	assert.deepEqual([speed({ quality: "full" }), speed({ quality: "light" }), speed({ quality: "light", maxFps: 10 }), speed({ quality: "full", maxFps: 60 })], [30, 15, 10, 60]);
+	const layers = (config) => page(config).parts.map((part) => Object.keys(part.layers));
+	assert.deepEqual(layers({ quality: "full" }), [["background"], ["border", "overlay"]]);	// the last one is in front
+	assert.deepEqual(layers({ quality: "light" }), [["background"], ["front"]]);
+	assert.deepEqual(layers({ quality: "light", layers: ["background"] }), [["background"], []]);
+
+	const front = (config) => page({ quality: "light", ...config }).parts[1].wanted.front;
+	const { name, overlay, key } = front();
+	assert.notEqual(name, "none");
+	assert.equal(overlay.name, "snow");
+	assert.notEqual(front({ border: "clover" }).key, key);	// another border or overlay is painted again
+	assert.notEqual(front({ scene: "autumn" }).key, key);
+	assert.equal(front({ layers: ["border"] }).overlay, false);
+	assert.equal(front({ layers: ["overlay"] }).name, "none");
+	assert.equal(front({ border: "none", scene: "none" }), false);
+	assert.equal(page({ quality: "full" }).parts[1].wanted.front, undefined);
+});
+
+test("the sleigh comes on 24 and 25 December only, every visitorMinutes", () => {
+	const visits = (config) => start({ ...north, ...config }).visits.length;
+	for (const [testDate, expected] of [["2027-12-23", 0], ["2027-12-24", 1], ["2027-12-25", 1], ["2027-12-26", 0]]) assert.equal(visits({ testDate }), expected, testDate);
+	assert.equal(visits({ testDate: "2027-12-24", visitorMinutes: 0 }), 0);
+	assert.equal(visits({ testDate: "2027-12-24", scene: "winter" }), 0);	// it belongs to the hills
+	const page = start({ ...north, testDate: "2027-12-24" });
+	for (let minute = 1; minute <= 12; minute++) {
+		page.wait(1);
+		page.Ambience.refresh();
+	}
+	assert.deepEqual(page.visits, ["sleigh", "sleigh", "sleigh", "sleigh"]);	// at 0, 4, 8 and 12 minutes
+});
+
+test("a wrong place in the config is reported", () => {
+	assert.deepEqual(start(north).log, { info: [], warn: [], error: [] });
+	assert.equal(start({}, { positions: ["fullscreen_below", "top_left"] }).log.error.length, 1);
+	assert.equal(start({}, { positions: ["fullscreen_below", "fullscreen_above", "fullscreen_above"] }).log.error.length, 1);
+	assert.equal(start({}, { positions: ["fullscreen_below"] }).log.warn.length, 1);	// no border and overlay
+	assert.equal(start({ layers: ["background"] }, { positions: ["fullscreen_below"] }).log.warn.length, 0);
+});

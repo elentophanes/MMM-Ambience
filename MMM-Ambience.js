@@ -225,15 +225,16 @@ const Ambience = {
 			Log.warn(`[MMM-Ambience] ${notification} with an unknown ${what.toLowerCase()}: ${name}. Use one of: ${names.join(", ")}`);
 			return;
 		}
-		const amount = payload.amount >= 0 && payload.amount <= 5 ? Number(payload.amount) : undefined;
-		for (const layer of layers) this.override(layer, what === "SCENE" ? this.scenes[name][layer] : { show: name, amount }, payload.minutes);
+		const amount = parseFloat(payload.amount);	// NaN when it is left out
+		const line = { show: name, amount: amount >= 0 && amount <= 5 ? amount : undefined };
+		for (const layer of layers) this.override(layer, what === "SCENE" ? this.scenes[name][layer] : line, payload.minutes);
 	},
 
 	// Show something else in one layer, for a number of minutes or until the reset. null goes back to the schedule
 	override (layer, line, minutes) {
-		clearTimeout(this.timers[layer]);
+		this.timers[layer]?.cancel();
 		this.overrides[layer] = line;
-		if (minutes > 0) this.timers[layer] = setTimeout(() => this.override(layer, null), minutes * 60 * 1000);
+		if (minutes > 0) this.timers[layer] = BorderChooser.later(minutes * 60 * 1000, () => this.override(layer, null));
 		this.refresh();
 	},
 

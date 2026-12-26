@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2 (2026-12-26)
+
+- Fixed: a message with more than about 25 days in `minutes` ended at once. This was so for the scene, the background, the
+  overlay and the border.
+- Fixed: `amount: null` in `AMBIENCE_OVERLAY_SET` counted as 0, so nothing fell. Now it counts as left out.
+
+New tests for the schedules of the backgrounds and overlays, the messages, the choice of the
+quality, and the sleigh.
+
 ## 0.6.1 (2026-12-24)
 
 Nothing changes on the mirror. New file `config.schema.json`, which describes the settings for editors and other programs,
