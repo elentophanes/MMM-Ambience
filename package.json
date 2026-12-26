@@ -1,6 +1,6 @@
 {
   "name": "mmm-ambience",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "MagicMirror² module with a background, an overlay and a border that belong together",
   "keywords": [
     "magicmirror",
@@ -29,7 +29,7 @@
   "type": "commonjs",
   "main": "MMM-Ambience.js",
   "scripts": {
-    "test": "node --test test.js test-border-chooser.js test-layer-clock.js",
+    "test": "node --test test.js test-border-chooser.js test-config-schema.js test-layer-clock.js",
     "lint": "eslint",
     "lint:fix": "eslint --fix"
   },

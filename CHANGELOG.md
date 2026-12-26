@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 (2026-12-24)
+
+Nothing changes on the mirror. New file `config.schema.json`, which describes the settings for editors and other programs,
+with a test that compares it with the module.
+
 ## 0.6.0 (2026-12-24)
 
 - New setting `quality`, with a light version for a computer without graphics acceleration, such as a Raspberry Pi with

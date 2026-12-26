@@ -94,6 +94,8 @@ Then restart MagicMirror.
 | `fadeTime` | `1500` | Milliseconds, when something appears or disappears |
 | `speedMeter` | `false` | Shows at the top which quality is used, how many pictures a second each layer gets, and how many it wants |
 
+`config.schema.json` describes all settings for editors and other programs. MagicMirror itself doesn't need it.
+
 ### The calendar and the borders
 
 These settings are the same as in MMM-SeasonalBorders, and its README explains them:
