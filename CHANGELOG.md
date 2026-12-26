@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+Nothing changes on the mirror. New tests that draw every background, overlay, visitor and border on a pretend canvas.
+
 ## 0.6.2 (2026-12-26)
 
 - Fixed: a message with more than about 25 days in `minutes` ended at once. This was so for the scene, the background, the

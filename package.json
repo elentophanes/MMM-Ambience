@@ -29,7 +29,7 @@
   "type": "commonjs",
   "main": "MMM-Ambience.js",
   "scripts": {
-    "test": "node --test test.js test-ambience.js test-border-chooser.js test-config-schema.js test-layer-clock.js",
+    "test": "node --test test.js test-ambience.js test-border-chooser.js test-borders-draw.js test-config-schema.js test-layer-clock.js test-scenes-draw.js",
     "lint": "eslint",
     "lint:fix": "eslint --fix"
   },
