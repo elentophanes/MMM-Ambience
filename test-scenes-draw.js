@@ -3,11 +3,9 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { openPage } = require("./pretend-canvas.js");
+const { files, backgrounds, overlays, scenes, borders, run } = require("./pretend-mirror.js");
 
 const sizes = [[1080, 1920], [1920, 1080], [800, 480]];	// upright, wide, and the small screen of a Raspberry Pi
-let files;	// the ones that the module asks for on the mirror, without the clock
-const Module = { register: (name, module) => { files = module.getScripts.call({ file: (file) => file }).filter((file) => file !== "layer-clock.js"); } };
-const { backgrounds, overlays, scenes } = openPage(["MMM-Ambience.js"], { Module }).get("Ambience");
 
 // Draw at these moments, in seconds, and look if the canvas is the same afterwards. The last one is after two weeks
 function play (context, draw, moments = [0, 0.1, 1, 7.3, 60, 1209600]) {
@@ -55,44 +53,6 @@ test("draws every visitor, from one side to the other", () => {
 	}
 });
 
-/* The whole module, on a pretend page where every layer is painted. It catches the errors of the drawing itself and writes
-   them to the log, so the log has to stay empty */
-function run (config, [width, height]) {
-	const errors = [], waiting = [], steps = new Map();
-	let definition;
-	const page = openPage([...files, "MMM-Ambience.js"], {
-		Module: { register: (name, module) => { definition = module; } },
-		Log: { info () {}, warn () {}, error: (...words) => errors.push(words.join(" ")) },
-		LayerClock: class {
-			layers = steps;
-			add (name, fps, draw) { steps.set(name, draw); }
-			remove (name) { steps.delete(name); }
-		},
-		window: { innerWidth: width, innerHeight: height, addEventListener () {} },
-		setInterval () {},
-		clearInterval () {},
-		clearTimeout () {},
-		setTimeout: (job) => waiting.push(job)
-	});
-	const parts = ["fullscreen_below", "fullscreen_above"].map((position) => Object.assign(Object.create(definition), { data: { position }, config }));
-	const work = () => {
-		while (waiting.length) waiting.shift()();
-		for (const part of parts) for (const canvas of Object.values(part.layers).flatMap(({ box }) => box.children)) if (canvas.getContext) canvas.getContext("2d").mayCopyNothing = true;	// "front" copies frost that still has to grow
-		for (const time of [0, 0.5, 5]) for (const draw of [...steps.values()]) draw(time);
-		assert.deepEqual(errors, []);
-		for (const canvas of page.canvases) assert.equal(canvas.getContext("2d").saved.length, 0);
-	};
-	for (const part of parts) {
-		part.start();
-		part.getDom();
-	}
-	for (const part of parts) part.notificationReceived("DOM_OBJECTS_CREATED");
-	work();
-	const painted = (name) => parts[1].layers[name].box.children.reduce((sum, canvas) => sum + (canvas.getContext?.("2d").painted ?? 0), 0);
-	const label = () => Object.values(parts[1].layers).map(({ box }) => box.querySelector(".ambience-label")?.textContent ?? "").join("");
-	return { steps, work, parts, painted, label, send: (...message) => { for (const part of parts) part.notificationReceived(...message); } };
-}
-
 for (const quality of ["full", "light"]) {
 	test(`the module draws every scene with every border, in the ${quality} quality`, () => {
 		for (const display of ["mirror", "screen"]) {
@@ -108,7 +68,7 @@ for (const quality of ["full", "light"]) {
 			assert.ok(page.painted(quality === "full" ? "overlay" : "front") > 50, "it doesn't snow");
 			for (const scene of ["none", "winter"]) {
 				page.send("AMBIENCE_SCENE_SET", { scene });
-				for (const border of [...openPage(files).get("BordersCalendar").names, "none"]) {
+				for (const border of [...borders, "none"]) {
 					page.send("SEASONAL_BORDER_SET", { border });
 					page.work();
 				}

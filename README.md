@@ -184,6 +184,8 @@ The module itself needs no packages. To check the code with ESLint, run `npm ins
 - `node --run lint`: check the code
 - `node --run lint:fix`: fix what can be fixed automatically
 
+[TESTING.md](TESTING.md) says what is tested, and what isn't.
+
 ## Credits
 
 The coloured Christmas lights (`xmas`) are inspired by
