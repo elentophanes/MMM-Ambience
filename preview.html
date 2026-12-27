@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <!-- Runs the real module without MagicMirror, on a made-up page: just open this file in a browser.
-     Settings can go in the address: ?display=screen&backgroundBrightness=0.7&snowflakes=50&layers=background,border
-     The date: ?testDate=2027-04-25  or  ?testDate=2026-12-23T22:10&daily=all&calendar=swedish. The place is Greenwich.
-     ?only=below or ?only=above leaves out the other copy of the module. The buttons load the page again. -->
+     The page starts with display=screen. Settings can go in the address: ?display=mirror&backgroundBrightness=0.7&layers=background,border
+     The date: ?testDate=2027-04-25  or  ?testDate=2026-12-23T22:10&daily=all&calendar=swedish
+     The place is Greenwich, unless the address has another one: ?lat=40&lon=-75
+     For testing: ?speedMeter=true&quality=light, and ?only=below or ?only=above leaves out the other copy of the module -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=640">
 <title>MMM-Ambience preview</title>
 <style>
 	/* The parts of MagicMirror's main.css that matter here */
@@ -17,20 +19,34 @@
 	header { text-transform: uppercase; font-size: 15px; border-bottom: 1px solid var(--color-text-dimmed); margin-bottom: 10px; }
 	/* The made-up page */
 	table { width: 380px; border-spacing: 0; font-size: 26px; } td:last-child { text-align: right; }
-	#buttons { position: absolute; bottom: 60px; left: 0; right: 0; text-align: center; pointer-events: auto; }
-	#buttons a { display: inline-block; margin: 4px; padding: 4px 14px; border: 1px solid #777; border-radius: 6px; background: #222; color: #ddd; font-size: 18px; text-decoration: none; text-shadow: none; }
+	#panel { position: absolute; top: 30%; right: 0; width: 600px; box-sizing: border-box; padding: 14px 16px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); color: #ddd; font-size: 17px; text-shadow: none; }
+	#panel p { margin: 0 0 10px; }
+	#buttons { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; }
+	#buttons > span { padding-top: 4px; text-align: right; }
+	#buttons > div { display: flex; flex-wrap: wrap; gap: 6px; }
+	button, select { font: inherit; color: #ddd; background: #222; border: 1px solid #777; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+	#status { margin-top: 10px; }
+	body.clean #panel { display: none; }
+	/* A phone, or a window as narrow as a mirror */
+	@media (max-width: 1150px) {
+		#panel { top: auto; bottom: 0; left: 0; width: auto; }
+		#forecast { display: none; }
+	}
+	@media (max-width: 1150px) and (orientation: portrait) { #panel { bottom: 20%; } }	/* keep the scene in sight */
 </style>
 </head>
 <body>
 <div class="region fullscreen below"></div>
-<div class="region" style="left:0;top:0"><div style="font-size:30px">Thursday, 24 December 2026</div><div class="bright" style="font-size:80px;line-height:1">17:42</div></div>
-<div class="region" style="right:0;top:0;text-align:right"><div class="bright" style="font-size:70px;line-height:1">-4°</div>Clear sky<br><span class="dimmed">Feels like -9°</span></div>
+<div class="region" style="left:0;top:0"><div id="date" style="font-size:30px"></div><div id="time" class="bright" style="font-size:80px;line-height:1"></div></div>
+<div class="region" style="right:0;top:0;text-align:right"><div class="bright" style="font-size:70px;line-height:1">8°</div>Partly cloudy<br><span class="dimmed">Feels like 6°</span></div>
 <div class="region" style="left:0;top:22%"><header>Calendar</header><table>
-	<tr><td>Dinner with the family</td><td class="bright">18:30</td></tr><tr><td>Christmas Day</td><td>tomorrow</td></tr><tr class="dimmed"><td>New Year's Eve</td><td>in 7 days</td></tr></table></div>
-<div class="region" style="left:0;top:64%"><header>Forecast</header><table>
-	<tr><td>Fri</td><td><span class="bright">-3°</span> <span class="dimmed">-8°</span></td></tr><tr><td>Sat</td><td><span class="bright">-1°</span> <span class="dimmed">-6°</span></td></tr></table></div>
-<div id="buttons">
-	<a href="?display=mirror&scene=christmas&border=xmas">Christmas, mirror</a><a href="?display=screen&scene=christmas&border=xmas">Christmas, screen</a><a href="?display=screen&testDate=2026-12-24">Santa</a><a href="?display=screen&testDate=2027-01-20T12:00&light=day">winter day</a><a href="?display=screen&testDate=2027-01-20T12:00&light=dusk">dusk</a><a href="?display=screen&testDate=2027-01-20T21:00&light=night">night</a><a href="?display=screen&testDate=2027-04-25T12:00">spring</a><a href="?display=screen&testDate=2027-07-10T12:00">summer</a><a href="?display=screen&testDate=2027-10-09T12:00">autumn</a><a href="?display=screen">today</a><a href="?display=screen&scene=christmas&overlays=fireworks">fireworks</a><a href="?display=screen&scene=christmas&overlays=confetti">confetti</a><a href="?display=screen&scene=spring&overlays=hearts">hearts</a><a href="?display=screen&scene=autumn&overlays=raindrops">raindrops</a><a href="?display=screen&scene=christmas&demo=12">all borders</a><a href="?display=screen&speedMeter=true">speed meter</a><a href="?display=screen&speedMeter=true&quality=light">light quality</a>
+	<tr><td>Dinner with friends</td><td class="bright">18:30</td></tr><tr><td>Library books</td><td>tomorrow</td></tr><tr class="dimmed"><td>Football</td><td>in 4 days</td></tr></table></div>
+<div class="region" id="forecast" style="left:0;top:64%"><header>Forecast</header><table>
+	<tr><td>Tomorrow</td><td><span class="bright">9°</span> <span class="dimmed">3°</span></td></tr><tr><td>The day after</td><td><span class="bright">7°</span> <span class="dimmed">2°</span></td></tr></table></div>
+<div id="panel">
+	<p>The made-up text shows what your own modules would look like. Press F11 for full screen.</p>
+	<div id="buttons"></div>
+	<div id="status"></div>
 </div>
 <div class="region fullscreen above"></div>
 <script>
@@ -49,6 +65,8 @@
 	for (const key of ["holidays", "trainDays"]) if (own[key]) own[key] = own[key].split(",");
 	own.lat ??= 51.48;
 	own.lon ??= 0;
+	own.display ??= "screen";
+	for (const name of ["frost", "spiderweb", "blossom"]) own[name] = { mode: "cycle", growTime: 20 };	// faster than on a mirror
 	document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "MMM-Ambience.css" }));
 </script>
 <script src="borders-calendar.js"></script>
@@ -79,7 +97,108 @@
 		document.querySelector(`.region.${place}`).append(box);
 		copies.push(copy);
 	}
-	for (const copy of copies) copy.notificationReceived("DOM_OBJECTS_CREATED");
+	const send = (notification, payload) => { for (const copy of copies) copy.notificationReceived(notification, payload); };
+	send("DOM_OBJECTS_CREATED");
+	send("WEATHER_UPDATED", { currentWeather: { temperature: 8 } });	// for the border "weather"
+
+	const panel = document.getElementById("buttons");
+	let demo = null, sleigh = null;
+	// Everything that is clicked ends the demo, and a sleigh that is still waiting
+	const click = (action) => () => {
+		clearInterval(demo);
+		clearTimeout(sleigh);
+		demo = null;
+		action();
+	};
+	const addRow = (name, ...parts) => {
+		const title = document.createElement("span"), row = document.createElement("div");
+		title.textContent = name;
+		row.append(...parts);
+		panel.append(title, row);
+	};
+	const button = (text, action) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick: click(action) });
+
+	// A border that fits, as long as nobody has chosen another one
+	const borderOf = { christmas: "xmas", winter: "frost", spring: "blossom", summer: "midsummer", autumn: "autumn", none: "none" };
+	let shown = null;	// the scene that was chosen, or null for the calendar
+	const showBorder = () => (shown ? send("SEASONAL_BORDER_SET", { border: borderOf[shown] }) : send("SEASONAL_BORDER_RESET"));
+	const showScene = (scene) => {
+		shown = scene;
+		send("AMBIENCE_SCENE_SET", { scene });
+		if (borders.selectedIndex === 0) showBorder();
+	};
+	const showOverlay = (overlay) => send("AMBIENCE_OVERLAY_SET", { overlay });
+	const setLight = (light) => {
+		Ambience.settings.light = light;
+		Ambience.refresh();
+	};
+	const setDisplay = (display) => {
+		Ambience.settings.display = display;
+		Ambience.refresh();
+		for (const copy of copies) copy.rebuild();
+	};
+	const callSleigh = () => {
+		showScene("christmas");
+		// The hills have to be there first
+		sleigh = setTimeout(() => { for (const copy of copies) copy.startVisit("sleigh"); }, 2 * Ambience.settings.fadeTime + 500);
+	};
+	// What the demo shows, 10 seconds each: [scene, light, another overlay than that of the scene]
+	const tour = [
+		["christmas", "auto"], ["christmas", "auto", "fireworks"], ["christmas", "auto", "confetti"], ["winter", "day"], ["winter", "night"],
+		["spring", "day"], ["spring", "day", "hearts"], ["summer", "day"], ["summer", "dusk"], ["autumn", "day"], ["autumn", "night", "raindrops"]
+	];
+	const startDemo = () => {
+		let step = 0;
+		borders.selectedIndex = 0;
+		const next = () => {
+			const [scene, light, overlay] = tour[step++ % tour.length];
+			setLight(light);
+			showScene(scene);
+			if (overlay) showOverlay(overlay);
+		};
+		next();
+		demo = setInterval(next, 10000);
+	};
+
+	const borders = document.createElement("select");
+	borders.setAttribute("aria-label", "Border");
+	const choices = [["of the scene", showBorder], ["all in turn", () => send("SEASONAL_BORDER_DEMO", { seconds: 10 })]];
+	for (const name of ["none", ...BordersCalendar.names.filter((border) => border !== "none")]) {
+		choices.push([name, () => send("SEASONAL_BORDER_SET", { border: name })]);
+		for (const country of BordersCalendar.countries[name] ?? []) choices.push([`${name}, ${country}`, () => send("SEASONAL_BORDER_SET", { border: name, country })]);
+	}
+	borders.append(...choices.map(([name]) => new Option(name)));
+	borders.onchange = () => click(choices[borders.selectedIndex][1])();
+
+	const byCalendar = () => {
+		setLight("auto");
+		send("AMBIENCE_SCENE_RESET");
+		send("SEASONAL_BORDER_RESET");
+		borders.selectedIndex = 0;
+		shown = null;
+	};
+	addRow("Show", button("today", byCalendar), button("demo", startDemo));
+	addRow("Scene", ...Object.keys(Ambience.scenes).map((name) => button(name, () => showScene(name))), button("sleigh", callSleigh));
+	addRow("Light", ...["auto", "day", "dusk", "night"].map((light) => button(light, () => setLight(light))));
+	addRow("Overlay", ...[...Ambience.overlays, "none"].map((name) => button(name, () => showOverlay(name))));
+	addRow("Border", borders);
+	addRow("For", button("a display", () => setDisplay("screen")), button("a mirror", () => setDisplay("mirror")));
+	const hide = document.createElement("button");
+	Object.assign(hide, { type: "button", textContent: "hide the buttons", onclick: (event) => {
+		event.stopPropagation();	// or the page would bring them back at once
+		document.body.classList.add("clean");
+	} });
+	addRow("Page", hide, "click anywhere to bring them back");
+	document.addEventListener("click", () => document.body.classList.remove("clean"));
+
+	const update = () => {
+		const now = Ambience.chooser.now(), background = Ambience.choose("background").show, { border, country } = Ambience.chooser.wanted();
+		document.getElementById("date").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+		document.getElementById("time").textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+		document.getElementById("status").textContent = `Now: background ${background}, overlay ${Ambience.choose("overlay").show}, border ${country ? `${border} ${country}` : border}`;
+	};
+	update();
+	setInterval(update, 250);
 </script>
 </body>
 </html>

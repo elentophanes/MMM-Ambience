@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 (2026-12-27)
+
+Nothing changes on the mirror. There is a [live preview](https://elentophanes.github.io/MMM-Ambience/preview.html) now, to try
+the module in your browser. The page `preview.html` has new buttons for the scenes, the light, the overlays and the borders, and a demo.
+The README explains better what to do with other modules that draw a border, snow or a background.
+
 ## 0.7.1 (2026-12-27)
 
 Nothing changes on the mirror. The module reads the clock the way MagicMirror's guide asks, which makes it easier to test

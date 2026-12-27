@@ -33,10 +33,22 @@ Fireworks, confetti, hearts and raindrops are there too, but only come when you 
 
 There are two versions of every scene:
 
-- `"mirror"`: light on black, with the scene along the bottom, so a mirror keeps reflecting.
+- `"mirror"`: light on black, with the scene along the bottom, so a mirror keeps reflecting. It has only been seen on a display so far:
+  photos behind real mirror glass are welcome as an [issue](https://github.com/elentophanes/MMM-Ambience/issues).
 - `"screen"`: the full picture, for a display without a mirror in front of it.
 
 ![The five scenes: Christmas, winter, spring, summer and autumn](screenshot.png)
+
+## Try it first
+
+**[Open the live preview](https://elentophanes.github.io/MMM-Ambience/preview.html)** in your browser. It runs the real module without MagicMirror, with buttons
+for every scene, light, overlay and border, and a demo that shows the scenes in turn.
+The same page is in the files as `preview.html`, and also works without internet.
+
+Settings can go in the address, for example
+[`preview.html?display=mirror&scene=winter`](https://elentophanes.github.io/MMM-Ambience/preview.html?display=mirror&scene=winter) or
+[`preview.html?testDate=2027-04-25T12:00`](https://elentophanes.github.io/MMM-Ambience/preview.html?testDate=2027-04-25T12:00). The page starts with `display=screen`, and uses
+Greenwich to know when it is dark. For another place, add `lat` and `lon`.
 
 ## Installation
 
@@ -66,7 +78,8 @@ one of the two. Then restart MagicMirror.
 },
 ```
 
-If you use MMM-SeasonalBorders or MMM-OverlayEffects, set `disabled: true` on them, or you get two borders and double snow.
+Other modules that draw a border, snow or a background can clash with this one, such as MMM-SeasonalBorders and MMM-OverlayEffects.
+Set `disabled: true` on them, or leave that part out here with [`layers`](#settings).
 With a module that switches pages, show both entries on every page.
 
 On a Raspberry Pi it looks best with [graphics acceleration](#on-a-raspberry-pi-turn-on-graphics-acceleration) turned on.
@@ -225,10 +238,6 @@ body.ambience-screen {
 	--color-text-dimmed: #b2bac7;
 }
 ```
-
-## Trying it without MagicMirror
-
-Open `preview.html` in a browser. Settings can go in the address, such as `preview.html?display=screen&testDate=2026-12-20`.
 
 ## Developer commands
 

@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { files } = require("./pretend-mirror.js");
+const { files, scenes, overlays, borders } = require("./pretend-mirror.js");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
 
@@ -15,6 +15,27 @@ test("the module uses no internet, stores nothing, and never uses text as page c
 	for (const file of mirror) for (const [i, line] of read(file).split("\n").entries()) assert.doesNotMatch(line, forbidden, `${file}, line ${i + 1}`);
 	assert.ok(!fs.existsSync(path.join(__dirname, "node_helper.js")), "there is a server part now: change TESTING.md");
 	assert.equal(JSON.parse(read("package.json")).dependencies, undefined);
+});
+
+test("the preview page loads every file of the module, nothing from the internet, and uses names that exist", () => {
+	const page = read("preview.html");
+	const loaded = [...page.matchAll(/<script src="([^"]+)"/g)].map(([, file]) => file);
+	const [, list] = (/getScripts \(\) \{\s+return \[([^\]]+)\]/).exec(read("MMM-Ambience.js"));
+	assert.deepEqual(loaded, [...JSON.parse(`[${list}]`), "MMM-Ambience.js"]);
+	assert.doesNotMatch(page, /https?:/);
+
+	const [, pairs] = (/borderOf = \{([^}]+)\}/).exec(page);
+	const borderOf = Object.fromEntries([...pairs.matchAll(/(\w+): "(\w+)"/g)].map(([, scene, border]) => [scene, border]));
+	assert.deepEqual(Object.keys(borderOf).sort(), Object.keys(scenes).sort());
+	for (const border of Object.values(borderOf)) assert.ok(border === "none" || borders.includes(border), border);
+	const [, steps] = (/const tour = \[([\s\S]+?)\n\t\];/).exec(page.replaceAll("\r", ""));
+	const tour = JSON.parse(`[${steps}]`);
+	assert.ok(tour.length > 5);
+	for (const [scene, light, overlay] of tour) {
+		assert.ok(Object.hasOwn(scenes, scene), scene);
+		assert.ok(["auto", "day", "dusk", "night"].includes(light), light);
+		assert.ok(overlay === undefined || overlays.includes(overlay), overlay);
+	}
 });
 
 test("the performance check runs, and stops at a wrong word", () => {
