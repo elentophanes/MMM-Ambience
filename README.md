@@ -70,6 +70,23 @@ With a module that switches pages, show both entries on every page.
 
 On a Raspberry Pi it looks best with [graphics acceleration](#on-a-raspberry-pi-turn-on-graphics-acceleration) turned on.
 
+### Keep your place out of config.js
+
+If you share your `config.js`, put your place and birthdays in `config/config.env`. MagicMirror 2.35 or newer fills them in when it starts:
+
+```text
+LAT=51.48
+LON=0
+```
+
+```js
+lat: ${LAT},	// without quotation marks, because it is a number
+lon: ${LON}
+```
+
+Don't share `config.env`. Names that start with `SECRET_` don't work here: MagicMirror hides those from the page, and this module runs in the page.
+For the same reason, anyone who can open the page of your mirror can still find the values there.
+
 ## Update
 
 ```bash
@@ -103,7 +120,11 @@ Then restart MagicMirror.
 ### Your own overlays
 
 The overlay is what moves in front of the text: `snow`, `petals`, `leaves`, `fireworks`, `confetti`, `hearts` or `raindrops`.
-The first three come with the scenes. With `overlays` you choose one yourself, on the days you want:
+The first three come with the scenes. With `overlays` you choose one yourself, on the days you want.
+
+![Fireworks, confetti, hearts and raindrops, each in front of a scene](https://raw.githubusercontent.com/elentophanes/Mirror-Modules-Media/main/ambience/overlays.png)
+
+For example:
 
 ```js
 overlays: [

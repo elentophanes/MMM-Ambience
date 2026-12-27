@@ -26,7 +26,7 @@ These run on a pretend page. The memory of the browser on a Raspberry Pi is not 
 | Attacks from the internet | The module opens no connection, has no server part and asks for no password. |
 | Harmful messages from other modules | MagicMirror lets every module run any code, so a harmful one doesn't need this module. Wrong values are tested. |
 | Weaknesses in packages | The mirror needs none. ESLint, for developers, is followed by Dependabot. |
-| Privacy rules, such as the GDPR | Nothing is collected, stored or sent. `lat` and `lon` stay in the configuration, and are only used to calculate the sun. |
+| Privacy rules, such as the GDPR | Nothing is collected, stored or sent. `lat` and `lon` are only used to calculate the sun and to choose the seasons of the northern or southern hemisphere. They stay in MagicMirror's configuration, and so do the days in `trainDays` and `holidays`, which can be birthdays. |
 | Many users or much data | There is one page on one screen. Screens larger than 1920 x 1080 are not tested. |
 
 ## Known gaps
