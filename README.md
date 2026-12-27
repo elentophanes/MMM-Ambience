@@ -140,15 +140,16 @@ second at most, fewer and slower snowflakes, petals and leaves, and northern lig
 overlay also fade out and in together when one of them changes.
 
 With the graphics chip turned on you get the full quality. Measured on a Raspberry Pi 4, with a screen of 1080 x 1920,
-MagicMirror 2.38.0 and about 25 other modules, all in full quality:
+MagicMirror 2.38.0 and about 25 other modules:
 
-| Graphics acceleration | Scene | Pictures a second |
-|---|---|---|
-| Off, the default | Christmas | 8 |
-| On | Christmas | 20 to 30. 30 is the maximum |
-| On | Winter night, with northern lights | 24 |
+| Graphics acceleration | Quality | Scene | Pictures a second |
+|---|---|---|---|
+| On | full | Winter night, with northern lights | 24 to 28. 30 is the maximum |
+| On | full | Christmas | 20 to 30 |
+| Off, the default | light | Winter night, with northern lights | 12 to 13. 15 is the maximum |
+| Off, the default | full | Christmas | 8 |
 
-These are single measurements with different versions of the module, so expect some difference on your screen.
+These are short measurements with different versions of the module, so expect some difference on your screen.
 
 To turn it on, start MagicMirror with `ELECTRON_ENABLE_GPU=1`. With pm2, where `MagicMirror` is the name in your pm2 list:
 

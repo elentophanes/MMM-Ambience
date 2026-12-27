@@ -4,7 +4,7 @@
 
 Nothing changes on the mirror. New tests that draw every background, overlay, visitor and border on a pretend canvas,
 a quick performance check, and [TESTING.md](TESTING.md) about what is tested and what isn't.
-The README credits the sources of the maple leaf and the British flag.
+The README credits the sources of the maple leaf and the British flag, and has new speed measurements.
 
 ## 0.6.2 (2026-12-26)
 
