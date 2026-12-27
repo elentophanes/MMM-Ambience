@@ -192,6 +192,12 @@ The coloured Christmas lights (`xmas`) are inspired by
 [MMM-OverlayEffects](https://github.com/bl8demast3r/MMM-OverlayEffects) by bl8demast3r (MIT), and use its six
 colours. The drawing code was written for this module and MMM-SeasonalBorders.
 
+The maple leaf on the Canadian flag and in the `harvest` border comes from
+[Flag of Canada (Pantone).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Canada_(Pantone).svg) on Wikimedia Commons
+(public domain). The flag was designed by George F. G. Stanley. The British flag follows
+[Flag of the United Kingdom (1-2).svg](https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Kingdom_(1-2).svg) by
+Zscout370 (public domain).
+
 Designed and tested by Elentophanes. The code was written with the help of Claude, an AI model by Anthropic.
 
 ## License
