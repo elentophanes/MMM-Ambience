@@ -107,7 +107,7 @@ class BorderChooser {
 
 	now () {
 		const { testDate } = this.config;
-		if (!testDate) return new Date();
+		if (!testDate) return new Date(Date.now());
 		return new Date(testDate.includes("T") ? testDate : `${testDate}T12:00`);	// without a time, JavaScript assumes UTC
 	}
 

@@ -4,6 +4,7 @@ A module for [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) that
 a background behind the text, an overlay in front of it, and a border around the screen.
 
 The border changes with the seasons, the holidays and the time of day. The background and the overlay come with a scene.
+The module needs no internet connection, no account and no key.
 
 It has a scene for Christmas and one for each season. If the border is all you want, use
 [MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders).

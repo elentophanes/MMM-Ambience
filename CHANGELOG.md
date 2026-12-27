@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 (2026-12-27)
+
+Nothing changes on the mirror. The module reads the clock the way MagicMirror's guide asks, which makes it easier to test
+with another date. The README shows the new overlays, says that the module needs no internet, and explains how to keep your
+place out of `config.js`.
+
 ## 0.7.0 (2026-12-27)
 
 - Four new overlays: `fireworks`, `confetti`, `hearts` and `raindrops`. They only come when you ask for them

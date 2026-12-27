@@ -21,6 +21,13 @@ test("the season stays the same while a daily border or the train is shown", () 
 	assert.equal(chooser.seasons(birthday)[0], "xmas");
 });
 
+test("the clock follows Date.now, so MagicMirror can be tested on another day, and testDate goes first", (t) => {
+	t.mock.method(Date, "now", () => Date.UTC(2027, 9, 31, 12));
+	assert.equal(make().chooser.now().toISOString(), "2027-10-31T12:00:00.000Z");
+	const { chooser } = make({ testDate: "2027-02-14" });
+	assert.deepEqual([chooser.now().getFullYear(), chooser.now().getMonth(), chooser.now().getDate()], [2027, 1, 14]);
+});
+
 test("a message goes before the calendar, and a reset gives it back", () => {
 	const { chooser } = make();
 	let changes = 0;
