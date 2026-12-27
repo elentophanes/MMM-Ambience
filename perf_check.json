@@ -2,7 +2,9 @@
   "checks": [
     { "name": "every scene, full quality", "run": ["node", "perf-draw.js", "scenes"], "max_seconds": 1.5, "max_mb": 80 },
     { "name": "every scene, light quality", "run": ["node", "perf-draw.js", "light"], "max_seconds": 1, "max_mb": 80 },
+    { "name": "every overlay", "run": ["node", "perf-draw.js", "overlays"], "max_seconds": 2.5, "max_mb": 80 },
     { "name": "every border", "run": ["node", "perf-draw.js", "borders"], "max_seconds": 12, "max_mb": 170 },
-    { "name": "as on a mirror", "run": ["node", "perf-draw.js", "mirror"], "watch": true, "max_cpu_percent": 8, "max_mb": 100, "max_growth_mb": 10 }
+    { "name": "nothing stays in memory", "run": ["node", "--expose-gc", "perf-draw.js", "memory"] },
+    { "name": "as on a mirror", "run": ["node", "perf-draw.js", "mirror"], "watch": true, "max_cpu_percent": 8, "max_mb": 100 }
   ]
 }

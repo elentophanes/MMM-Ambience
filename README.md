@@ -27,6 +27,9 @@ and a night, and follow the sun. That needs `lat` and `lon`; without them they g
 
 In front of these scenes, the border with the fireflies waits for the dusk, and has no moon of its own.
 
+Fireworks, confetti, hearts and raindrops are there too, but only come when you ask for them: with
+[your own dates](#your-own-overlays), or with a message from another module.
+
 There are two versions of every scene:
 
 - `"mirror"`: light on black, with the scene along the bottom, so a mirror keeps reflecting.
@@ -81,13 +84,14 @@ Then restart MagicMirror.
 | Setting | Default | What it does |
 |---|---|---|
 | `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` always shows that one |
+| `overlays` | `[]` | [Your own overlays](#your-own-overlays), such as confetti at New Year |
 | `light` | `"auto"` | For the four seasons. `"auto"` follows the sun. `"day"`, `"dusk"` or `"night"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
 | `quality` | `"auto"` | `"full"`, or `"light"` for a computer without graphics acceleration. `"auto"` finds out which one fits, see [below](#on-a-raspberry-pi-turn-on-graphics-acceleration) |
 | `layers` | `["background", "overlay", "border"]` | Leave one out to turn it off |
 | `backgroundBrightness` | `1` | 0 to 1 |
 | `borderBrightness` | `1` | 0 to 1 |
-| `snowflakes` | `100` | Fewer is lighter. It also sets how many petals and leaves there are |
+| `snowflakes` | `100` | Fewer is lighter. It also sets how much there is of the other overlays |
 | `visitorMinutes` | `4` | How often the sleigh comes by, on 24 and 25 December. `0` = never |
 | `renderScale` | `0.75` | 0.25 to 1, for the moving parts. Lower is lighter but softer |
 | `maxFps` | `30` | Pictures a second, for the fastest layer |
@@ -95,6 +99,32 @@ Then restart MagicMirror.
 | `speedMeter` | `false` | Shows at the top which quality is used, how many pictures a second each layer gets, and how many it wants |
 
 `config.schema.json` describes all settings for editors and other programs. MagicMirror itself doesn't need it.
+
+### Your own overlays
+
+The overlay is what moves in front of the text: `snow`, `petals`, `leaves`, `fireworks`, `confetti`, `hearts` or `raindrops`.
+The first three come with the scenes. With `overlays` you choose one yourself, on the days you want:
+
+```js
+overlays: [
+	{ show: "fireworks", from: "12-31", to: "01-01", dark: true },
+	{ show: "confetti", from: "12-31", to: "01-01" },
+	{ show: "hearts", from: "02-14", to: "02-14", amount: 0.5 }
+]
+```
+
+The first line that fits is used, instead of the overlay of the scene. So this shows confetti by day and fireworks after dark.
+There is one overlay at a time.
+
+| Part | What it does |
+|---|---|
+| `show` | The overlay, or `"none"` |
+| `from`, `to` | Month and day, or a moving day such as `"easter-1"`. Leave out both for all year |
+| `dark` | `true`: only after dark, by the sun, or by the clock without `lat` and `lon` |
+| `amount` | 0 to 5, a part of `snowflakes`. Without it, 1 |
+
+The fireworks never burst more than three times in one second, whatever the `amount`. If someone who sees the mirror is
+sensitive to flashing light, still leave them out.
 
 ### The calendar and the borders
 
@@ -127,7 +157,7 @@ Other modules can send these:
 | `AMBIENCE_SCENE_RESET` | none | Goes back to the calendar, for the background and the overlay |
 | `AMBIENCE_BACKGROUND_SET` | `{ background: "summer", minutes: 30 }` | Changes only the background: `hills`, `lake`, `spring`, `summer`, `autumn` or `none` |
 | `AMBIENCE_BACKGROUND_RESET` | none | Goes back to the calendar |
-| `AMBIENCE_OVERLAY_SET` | `{ overlay: "leaves", amount: 0.35, minutes: 30 }` | Changes only the overlay: `snow`, `petals`, `leaves` or `none`. `amount` is a part of `snowflakes`, and can be left out |
+| `AMBIENCE_OVERLAY_SET` | `{ overlay: "leaves", amount: 0.35, minutes: 30 }` | Changes only the overlay: `snow`, `petals`, `leaves`, `fireworks`, `confetti`, `hearts`, `raindrops` or `none`. `amount` is a part of `snowflakes`, and can be left out |
 | `AMBIENCE_OVERLAY_RESET` | none | Goes back to the calendar |
 
 The border has its own messages, the same as [in MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders#notifications):
@@ -136,7 +166,7 @@ The border has its own messages, the same as [in MMM-SeasonalBorders](https://gi
 ## On a Raspberry Pi: turn on graphics acceleration
 
 MagicMirror turns off the graphics chip by default. The module notices that, and then uses the light quality: 15 pictures a
-second at most, fewer and slower snowflakes, petals and leaves, and northern lights that stand still. The border and the
+second at most, fewer and slower snowflakes, petals and other overlays, and northern lights that stand still. The border and the
 overlay also fade out and in together when one of them changes.
 
 With the graphics chip turned on you get the full quality. Measured on a Raspberry Pi 4, with a screen of 1080 x 1920,
@@ -146,6 +176,7 @@ MagicMirror 2.38.0 and about 25 other modules:
 |---|---|---|---|
 | On | full | Winter night, with northern lights | 24 to 28. 30 is the maximum |
 | On | full | Christmas | 20 to 30 |
+| On | full | Christmas, with fireworks, confetti, hearts or raindrops | 27 to 29 |
 | Off, the default | light | Winter night, with northern lights | 12 to 13. 15 is the maximum |
 | Off, the default | full | Christmas | 8 |
 

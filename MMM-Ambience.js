@@ -7,13 +7,14 @@
 const Ambience = {
 	defaults: {
 		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter", "spring", "summer", "autumn" or "none"
+		overlays: [],	// your own overlays, such as { show: "confetti", from: "12-31", to: "01-01" }. The first line that fits is used
 		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Not for Christmas
 		quality: "auto",	// "full", or "light" for a computer without graphics acceleration. "auto" finds out which one fits
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
 		layers: ["background", "overlay", "border"],	// leave one out to turn it off
 		backgroundBrightness: 1,	// 0 to 1
 		borderBrightness: 1,	// 0 to 1
-		snowflakes: 100,	// also sets how many petals and leaves there are
+		snowflakes: 100,	// also sets how much there is of the other overlays
 		visitorMinutes: 4,	// how often the sleigh comes by, on 24 and 25 December. 0 = never
 		renderScale: 0.75,	// 0.25 to 1, for the moving parts. Lower is lighter but softer
 		maxFps: 30,
@@ -43,7 +44,7 @@ const Ambience = {
 		summer: { skyline: { screen: 0.59, mirror: 0.82 }, hasLight: true },
 		autumn: { skyline: { screen: 0.56, mirror: 0.82 }, hasLight: true }
 	},
-	overlays: ["snow", "petals", "leaves"],
+	overlays: ["snow", "petals", "leaves", "fireworks", "confetti", "hearts", "raindrops"],	// the last four only come when someone asks for them
 
 	// The backgrounds and the overlays each have their own dates, and the border has its calendar. The first line that fits is used.
 	// borders: comes with these borders of the calendar, and stays when a daily border or the train takes over.
@@ -97,6 +98,12 @@ const Ambience = {
 			Log.error(`[MMM-Ambience] Can't use ${name}: ${JSON.stringify(settings[name])}. Use ${hint}.`);
 			settings[name] = defaults[name];
 		};
+		check("overlays", Array.isArray, "a list, such as [{ show: \"confetti\", from: \"12-31\", to: \"01-01\" }]");
+		settings.overlays = settings.overlays.filter((line, i) => {
+			const problem = this.overlayProblem(line);
+			if (problem) Log.error(`[MMM-Ambience] Skipped number ${i + 1} of overlays: ${problem}.`);
+			return !problem;
+		});
 		const between = (low, high) => (value) => typeof value === "number" && value >= low && value <= high;
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
 		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
@@ -111,6 +118,19 @@ const Ambience = {
 		check("maxFps", between(1, 60), "a number from 1 to 60");
 		check("fadeTime", between(0, 60000), "a number of milliseconds, up to 60000");
 		return settings;
+	},
+
+	// What is wrong with this line of the setting "overlays"? Returns a text, or null when it is fine
+	overlayProblem (line) {
+		const names = [...this.overlays, "none"], known = ["show", "amount", "from", "to", "dark"];
+		if (!names.includes(line?.show)) return `show has to be one of: ${names.join(", ")}`;
+		const strange = Object.keys(line).find((key) => !known.includes(key));
+		if (strange) return `unknown "${strange}", use ${known.join(", ")}`;
+		if ((line.from === undefined) !== (line.to === undefined)) return "from and to are needed together";
+		if (line.from !== undefined && [line.from, line.to].some((text) => BordersCalendar.parseDay(text, 2000) === null)) return "can't read from or to, use for example \"12-31\"";
+		if (line.amount !== undefined && !(typeof line.amount === "number" && line.amount >= 0 && line.amount <= 5)) return "amount has to be a number from 0 to 5";
+		if (line.dark !== undefined && typeof line.dark !== "boolean") return "dark has to be true or false";
+		return null;
 	},
 
 	// Is there a graphics chip that helps? Without one the browser refuses this kind of canvas, or offers a slow imitation
@@ -156,11 +176,15 @@ const Ambience = {
 		if (this.settings.speedMeter) this.startMeter();
 	},
 
-	// The line of the schedule for "background" or "overlay" that counts now. A message goes first, and then the setting "scene"
+	// The line of the schedule for "background" or "overlay" that counts now. A message goes first, then
+	// the setting "overlays", and then the setting "scene"
 	choose (layer) {
 		if (this.overrides[layer]) return this.overrides[layer];
+		const date = this.chooser.now();
+		const own = layer === "overlay" && this.settings.overlays.find((line) => BordersCalendar.fits(line, date) && (!line.dark || this.chooser.light() === "night"));
+		if (own) return own;
 		if (this.settings.scene !== "auto") return this.scenes[this.settings.scene][layer];
-		const seasons = this.chooser.seasons(), date = this.chooser.now();
+		const seasons = this.chooser.seasons();
 		return this.schedules[layer].find((line) => {
 			if (line.borders) return line.borders.some((border) => seasons.includes(border));
 			return BordersCalendar.fits(this.chooser.isSouth ? line.south : line, date);

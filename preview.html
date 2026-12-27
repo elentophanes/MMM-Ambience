@@ -30,7 +30,7 @@
 <div class="region" style="left:0;top:64%"><header>Forecast</header><table>
 	<tr><td>Fri</td><td><span class="bright">-3°</span> <span class="dimmed">-8°</span></td></tr><tr><td>Sat</td><td><span class="bright">-1°</span> <span class="dimmed">-6°</span></td></tr></table></div>
 <div id="buttons">
-	<a href="?display=mirror&scene=christmas&border=xmas">Christmas, mirror</a><a href="?display=screen&scene=christmas&border=xmas">Christmas, screen</a><a href="?display=screen&testDate=2026-12-24">Santa</a><a href="?display=screen&testDate=2027-01-20T12:00&light=day">winter day</a><a href="?display=screen&testDate=2027-01-20T12:00&light=dusk">dusk</a><a href="?display=screen&testDate=2027-01-20T21:00&light=night">night</a><a href="?display=screen&testDate=2027-04-25T12:00">spring</a><a href="?display=screen&testDate=2027-07-10T12:00">summer</a><a href="?display=screen&testDate=2027-10-09T12:00">autumn</a><a href="?display=screen">today</a><a href="?display=screen&scene=christmas&demo=12">all borders</a><a href="?display=screen&speedMeter=true">speed meter</a><a href="?display=screen&speedMeter=true&quality=light">light quality</a>
+	<a href="?display=mirror&scene=christmas&border=xmas">Christmas, mirror</a><a href="?display=screen&scene=christmas&border=xmas">Christmas, screen</a><a href="?display=screen&testDate=2026-12-24">Santa</a><a href="?display=screen&testDate=2027-01-20T12:00&light=day">winter day</a><a href="?display=screen&testDate=2027-01-20T12:00&light=dusk">dusk</a><a href="?display=screen&testDate=2027-01-20T21:00&light=night">night</a><a href="?display=screen&testDate=2027-04-25T12:00">spring</a><a href="?display=screen&testDate=2027-07-10T12:00">summer</a><a href="?display=screen&testDate=2027-10-09T12:00">autumn</a><a href="?display=screen">today</a><a href="?display=screen&scene=christmas&overlays=fireworks">fireworks</a><a href="?display=screen&scene=christmas&overlays=confetti">confetti</a><a href="?display=screen&scene=spring&overlays=hearts">hearts</a><a href="?display=screen&scene=autumn&overlays=raindrops">raindrops</a><a href="?display=screen&scene=christmas&demo=12">all borders</a><a href="?display=screen&speedMeter=true">speed meter</a><a href="?display=screen&speedMeter=true&quality=light">light quality</a>
 </div>
 <div class="region fullscreen above"></div>
 <script>
@@ -45,6 +45,7 @@
 	}));
 	const { only, ...own } = settings;
 	if (own.daily) own.daily = { during: own.daily };
+	if (own.overlays) own.overlays = own.overlays.split(",").map((show) => ({ show }));
 	for (const key of ["holidays", "trainDays"]) if (own[key]) own[key] = own[key].split(",");
 	own.lat ??= 51.48;
 	own.lon ??= 0;

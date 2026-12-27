@@ -3,11 +3,13 @@
 
      node perf-draw.js scenes    10 seconds of every scene, by day and at night, in the full quality
      node perf-draw.js light     the same in the light quality
+     node perf-draw.js overlays  10 seconds of every overlay, in both qualities
      node perf-draw.js borders   10 seconds of every border
-     node perf-draw.js mirror    goes on until it is stopped, at the speed of a mirror. Another scene and border every 5 seconds
+     node perf-draw.js mirror    goes on until it is stopped, at the speed of a mirror. Another scene, overlay and border every 5 seconds
+     node --expose-gc perf-draw.js memory    fails if something stays in memory: an hour's worth of changes, played fast
 
    perf_check.json has the limits, for the author's own tool that measures the time, the processor and the memory. */
-const { run, scenes, borders } = require("./pretend-mirror.js");
+const { run, scenes, borders, overlays } = require("./pretend-mirror.js");
 
 const size = [1080, 1920], pace = 30;	// pictures a second
 const config = { display: "screen", lat: 51.48, lon: 0, daily: { during: "never" }, testDate: "2027-12-24T12:00", frost: { growTime: 5 }, spiderweb: { growTime: 5 }, blossom: { growTime: 5 } };
@@ -34,9 +36,28 @@ function playScenes (quality) {
 	}
 }
 
+// Another scene, overlay and border. After 546 turns all of them are back where they were
+function change (page, turn) {
+	const names = Object.keys(scenes);
+	page.canvases.length = 0;	// the pretend page remembers every canvas, and a browser doesn't
+	page.send("AMBIENCE_SCENE_SET", { scene: names[turn % names.length] });
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: overlays[turn % overlays.length] });
+	page.send("SEASONAL_BORDER_SET", { border: borders[turn % borders.length] });
+	page.work([]);
+}
+
 const kinds = {
 	scenes: () => playScenes("full"),
 	light: () => playScenes("light"),
+	overlays () {
+		for (const quality of ["full", "light"]) {
+			const page = run({ ...config, quality, scene: "none", border: "none" }, size);
+			for (const overlay of overlays) {
+				page.send("AMBIENCE_OVERLAY_SET", { overlay });
+				play(page);
+			}
+		}
+	},
 	borders () {
 		const page = run({ ...config, quality: "full", scene: "none" }, size);
 		for (const border of borders) {
@@ -46,18 +67,28 @@ const kinds = {
 		}
 	},
 	mirror () {
-		const page = run({ ...config, quality: "full" }, size), names = Object.keys(scenes);
+		const page = run({ ...config, quality: "full" }, size);
 		let number = 0;
 		setInterval(() => {
-			if (number % (5 * pace) === 0) {
-				const turn = number / (5 * pace);
-				page.canvases.length = 0;	// the pretend page remembers every canvas, and a browser doesn't
-				page.send("AMBIENCE_SCENE_SET", { scene: names[turn % names.length] });
-				page.send("SEASONAL_BORDER_SET", { border: borders[turn % borders.length] });
-				page.work([]);
-			}
+			if (number % (5 * pace) === 0) change(page, number / (5 * pace));
 			picture(page, number++);
 		}, 1000 / pace);
+	},
+	// Only what is still in use after cleaning up. The memory of the whole program says little: Node reserves more and more
+	// in the first half hour, and then stops
+	memory () {
+		if (!globalThis.gc) throw new Error("Start this one with: node --expose-gc");
+		const page = run({ ...config, quality: "full" }, size), warmUp = 182, round = 546, used = [];
+		for (let turn = 0, number = 0; turn <= warmUp + round; turn++) {
+			change(page, turn);
+			for (let i = 0; i < 3; i++) picture(page, number++);
+			if (turn !== warmUp && turn !== warmUp + round) continue;
+			globalThis.gc();
+			used.push(process.memoryUsage().heapUsed / 2 ** 20);
+		}
+		const growth = used[1] - used[0], text = `${used.map((mb) => mb.toFixed(1)).join(" to ")} MB in use, after ${round} changes`;
+		if (growth > 2) throw new Error(`Something stays in memory: ${text}`);
+		console.log(text);
 	}
 };
 

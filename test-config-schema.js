@@ -11,7 +11,7 @@ const schema = require("./config.schema.json");
 
 // Load the module without MagicMirror. Its mistakes end up in "errors"
 const errors = [];
-const context = vm.createContext({ Module: { register () {} }, Log: { error: (text) => errors.push(text) } });
+const context = vm.createContext({ BordersCalendar: Calendar, Module: { register () {} }, Log: { error: (text) => errors.push(text) } });
 vm.runInContext(fs.readFileSync(path.join(__dirname, "MMM-Ambience.js"), "utf8"), context);
 const Ambience = vm.runInContext("Ambience", context);
 const plain = (value) => JSON.parse(JSON.stringify(value));	// objects from another context are never deepEqual
@@ -30,7 +30,7 @@ test("the module accepts the values in the schema, and refuses others", () => {
 		Ambience.readSettings();
 		return errors.length === 0;
 	};
-	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter"));	// after it come the settings of the border
+	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => name !== "overlays");	// after it come the settings of the border
 	for (const name of own) {
 		const { enum: values, minimum, maximum, items } = properties[name];
 		for (const value of values ?? (items ? items.enum.map((item) => [item]) : [minimum, maximum])) assert.ok(isAccepted(name, value), `${name}: ${value}`);
@@ -38,6 +38,19 @@ test("the module accepts the values in the schema, and refuses others", () => {
 	}
 	assert.deepEqual(sorted(properties.scene.enum), sorted(["auto", ...Object.keys(Ambience.scenes)]));
 	assert.deepEqual(properties.layers.items.enum, plain(Ambience.defaults.layers));
+});
+
+test("the module accepts the overlays in the schema, and refuses others", () => {
+	const { properties: line, required } = definitions.overlay, { show, amount, dark } = line;
+	const problem = (value) => Ambience.overlayProblem(value);
+	assert.equal(properties.overlays.items.$ref, "#/definitions/overlay");
+	assert.deepEqual(required, ["show"]);
+	assert.deepEqual(show.enum, [...plain(Ambience.overlays), "none"]);
+	for (const name of show.enum) assert.equal(problem({ show: name, amount: amount.minimum, from: "12-31", to: "easter+1", dark: !dark.default }), null);
+	assert.equal(problem({ show: "snow", amount: amount.maximum }), null);
+	for (const wrong of [amount.minimum - 0.01, amount.maximum + 0.01]) assert.ok(problem({ show: "snow", amount: wrong }));
+	assert.ok(problem({ show: "snow", other: 1 }).includes(Object.keys(line).join(", ")));	// it names all of them
+	for (const [name, other] of Object.entries(definitions.overlay.dependencies)) assert.ok(problem({ show: "snow", [name]: "12-31" }) && other.length === 1);
 });
 
 test("the same calendars, borders, countries and moving days", () => {

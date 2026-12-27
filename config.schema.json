@@ -10,6 +10,12 @@
       "enum": ["auto", "christmas", "winter", "spring", "summer", "autumn", "none"],
       "default": "auto"
     },
+    "overlays": {
+      "description": "Your own overlays. The first line that fits is used, instead of the overlay of the scene.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/overlay" },
+      "default": []
+    },
     "light": {
       "description": "For the four seasons. \"auto\" follows the sun.",
       "enum": ["auto", "day", "dusk", "night"],
@@ -44,7 +50,7 @@
       "default": 1
     },
     "snowflakes": {
-      "description": "Fewer is lighter. Also sets how many petals and leaves there are.",
+      "description": "Fewer is lighter. Also sets how much there is of the other overlays.",
       "type": "number",
       "minimum": 0,
       "maximum": 1000,
@@ -213,6 +219,20 @@
       "description": "Month and day, such as \"12-24\", or a moving day plus or minus a number of days, such as \"easter-6\".",
       "type": "string",
       "pattern": "^((0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])|(midsummer|easter|thanksgiving-canada|thanksgiving-usa)([+-]\\d+)?)$"
+    },
+    "overlay": {
+      "description": "One line of overlays. Without dates it counts all year.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["show"],
+      "properties": {
+        "show": { "enum": ["snow", "petals", "leaves", "fireworks", "confetti", "hearts", "raindrops", "none"] },
+        "amount": { "description": "A part of snowflakes.", "type": "number", "minimum": 0, "maximum": 5, "default": 1 },
+        "from": { "$ref": "#/definitions/day" },
+        "to": { "$ref": "#/definitions/day" },
+        "dark": { "description": "Only after dark.", "type": "boolean", "default": false }
+      },
+      "dependencies": { "from": ["to"], "to": ["from"] }
     },
     "line": {
       "description": "One line of a calendar. Without dates it counts all year.",

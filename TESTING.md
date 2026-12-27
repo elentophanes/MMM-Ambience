@@ -8,10 +8,11 @@
 | Every background, overlay, visitor and border can be drawn, in three screen sizes and both qualities | `node --run test`, on a pretend canvas |
 | No internet, no storage, no text used as page code | `node --run test`: `test-promises.js` searches the code for it |
 | Drawing hasn't become much slower, and memory stays low | `perf_check.json` has the limits, for the author's own tool on a PC |
+| Nothing stays in memory | The same tool: 546 changes of scene, overlay and border, as in 45 minutes on a mirror, played fast. It compares the memory in use before and after |
 | Code style and common mistakes | `node --run lint` |
 | Passwords, personal data and risky code in the repository | the author's release check |
 
-For a major version, a change that could affect it, or after three months: the same memory check for 30 minutes.
+These run on a pretend page. The memory of the browser on a Raspberry Pi is not measured.
 
 ## Only checked by eye
 
@@ -30,6 +31,7 @@ For a major version, a change that could affect it, or after three months: the s
 
 ## Known gaps
 
-- **Flashing:** fireworks and twinkling lights are not measured against the guideline of at most three flashes a second
-  (WCAG 2.3.1). If someone who sees the mirror is sensitive to flashing light, leave out those borders.
+- **Flashing:** the guideline is at most three flashes a second (WCAG 2.3.1). For the fireworks overlay a test counts the
+  bursts, but not the sparks that twinkle at the end. The border with fireworks and the twinkling lights are not measured.
+  If someone who sees the mirror is sensitive to flashing light, leave them out.
 - **`display: "mirror"`:** never seen on a real mirror, only on a display and in the preview.

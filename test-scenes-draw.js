@@ -29,6 +29,9 @@ for (const name of Object.keys(backgrounds)) {
 	});
 }
 
+// How many things are drawn in every picture, when "count" is the setting. The fireworks have their own test
+const pieces = { snow: (count) => count, petals: (count) => count, leaves: (count) => count, confetti: (count) => count, hearts: (count) => Math.ceil(count * 0.3), raindrops: (count) => Math.ceil(count * 1.6) };
+
 for (const name of overlays) {
 	test(`draws the overlay ${name}`, () => {
 		for (const [width, height] of sizes) for (const count of [0, 1, 100]) for (const speed of [1, 0.6]) {
@@ -37,11 +40,43 @@ for (const name of overlays) {
 			play(context, (t) => {
 				context.painted = 0;
 				painter.draw(context, t);
-				assert.equal(context.painted, count);
+				if (pieces[name]) assert.equal(context.painted, pieces[name](count));
+				else if (count === 0) assert.equal(context.painted, 0);
 			});
 		}
 	});
 }
+
+test("the fireworks keep coming, but never more than three in one second", () => {
+	for (const [count, speed, atLeast] of [[1, 1, 11], [100, 1, 70], [60, 0.6, 28], [5000, 1, 110]]) {
+		const page = openPage(files), context = page.get("newCanvas")(1080, 1920).getContext("2d");
+		const { draw } = page.get("createOverlay")("fireworks", 1080, 1920, { count, speed });
+		let now = 0;
+		const bursts = new Map();	// the glow is only drawn from the burst on, and every burst has its own place
+		context.drawImage = (image, x, y) => { if (!bursts.has(`${x} ${y}`)) bursts.set(`${x} ${y}`, now); };
+		for (let i = 0; i < 60 * 30; i++) draw(context, now = i / 30);
+		const times = [...bursts.values()].filter((time) => time > 0);	// some were already there at the start
+		assert.ok(times.length >= atLeast, `${times.length} bursts in a minute, with ${count}`);
+		for (const time of times) assert.ok(times.filter((other) => other >= time && other < time + 0.99).length <= 3, `more than three from ${time} s, with ${count}`);
+	}
+});
+
+test("the module draws every overlay from the setting and from a message, in both qualities", () => {
+	for (const quality of ["full", "light"]) {
+		const layer = quality === "full" ? "overlay" : "front", quiet = { quality, scene: "none", border: "none" };
+		for (const show of overlays) {
+			const moments = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5];
+			const set = run({ ...quiet, overlays: [{ show }] }, sizes[0]);
+			set.work(moments);
+			assert.ok(set.painted(layer) > 0, `${show} by the setting`);
+			const asked = run(quiet, sizes[0]);
+			assert.ok(!asked.steps.has(layer));
+			asked.send("AMBIENCE_OVERLAY_SET", { overlay: show });
+			asked.work(moments);
+			assert.ok(asked.painted(layer) > 0, `${show} by a message`);
+		}
+	}
+});
 
 test("draws every visitor, from one side to the other", () => {
 	for (const { visitor } of Object.values(backgrounds)) for (const [width, height] of visitor ? sizes : []) for (const display of ["mirror", "screen"]) for (const toLeft of [false, true]) {

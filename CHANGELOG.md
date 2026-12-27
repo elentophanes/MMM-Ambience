@@ -1,9 +1,13 @@
 # Changelog
 
-## Not released yet
+## 0.7.0 (2026-12-27)
 
-Nothing changes on the mirror. New tests that draw every background, overlay, visitor and border on a pretend canvas,
-a quick performance check, and [TESTING.md](TESTING.md) about what is tested and what isn't.
+- Four new overlays: `fireworks`, `confetti`, `hearts` and `raindrops`. They only come when you ask for them
+- New setting `overlays`, to choose an overlay on your own dates, if you like only after dark
+- `AMBIENCE_OVERLAY_SET` knows the new overlays too
+
+Without the new setting nothing changes on the mirror. New tests that draw every background, overlay, visitor and border on a pretend canvas,
+a quick performance check that also looks for memory leaks, and [TESTING.md](TESTING.md) about what is tested and what isn't.
 The README credits the sources of the maple leaf and the British flag, and has new speed measurements.
 
 ## 0.6.2 (2026-12-26)

@@ -136,6 +136,60 @@ test("the amount of snow, petals and leaves", () => {
 	}
 });
 
+test("someone's own overlays go before the scene, on their own dates", () => {
+	const overlays = [{ show: "fireworks", from: "12-31", to: "01-01" }, { show: "hearts", amount: 0.5, from: "02-14", to: "02-14" }, { show: "confetti", from: "easter", to: "easter+1" }, { show: "none", from: "10-05", to: "10-06" }];
+	const page = start({ ...north, overlays, testDate: "2027-12-30" });
+	for (const [date, expected] of [["2027-12-30", "hills snow"], ["2027-12-31", "hills fireworks"], ["2028-01-01", "hills fireworks"], ["2028-01-02", "hills snow"], ["2028-02-14", "lake hearts"],
+		["2028-02-15", "lake snow"], ["2027-03-28", "spring confetti"], ["2027-03-29", "spring confetti"], ["2027-03-30", "spring petals"], ["2027-10-05", "autumn none"], ["2027-10-07", "autumn leaves"]]) {
+		page.goTo(date);
+		assert.equal(page.scene(), expected, date);
+	}
+	page.goTo("2028-02-14");
+	assert.equal(page.parts[0].wanted.overlay.amount, 0.5);
+	assert.deepEqual([page.log.warn, page.log.error], [[], []]);
+	assert.equal(start({ ...south, overlays, testDate: "2027-12-31" }).scene(), "hills fireworks");	// a date of someone's own is not moved for the south
+	assert.equal(start({ ...north, scene: "winter", overlays: [{ show: "raindrops" }] }).scene(), "lake raindrops");	// without dates: all year, also in a chosen scene
+	assert.equal(start({ ...north, overlays: [{ show: "raindrops" }, { show: "hearts" }] }).scene().split(" ")[1], "raindrops");	// the first line
+});
+
+test("an overlay for after dark, by the sun or else by the clock", () => {
+	for (const place of [north, {}]) {
+		const page = start({ ...place, overlays: [{ show: "fireworks", dark: true }], testDate: "2027-12-31T12:00" });
+		assert.equal(page.scene(), "hills snow");
+		page.goTo("2027-12-31T22:00");
+		assert.equal(page.scene(), "hills fireworks");
+	}
+});
+
+test("a message goes before someone's own overlays, and they come back afterwards", () => {
+	const page = start({ ...north, overlays: [{ show: "confetti" }], testDate: "2027-12-20" });
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: "hearts", amount: 2, minutes: 10 });
+	assert.equal(page.scene(), "hills hearts");
+	assert.equal(page.parts[0].wanted.overlay.amount, 2);
+	page.wait(10);
+	assert.equal(page.scene(), "hills confetti");
+	page.send("AMBIENCE_SCENE_SET", { scene: "autumn" });
+	assert.equal(page.scene(), "autumn leaves");
+	page.send("AMBIENCE_SCENE_RESET");
+	assert.equal(page.scene(), "hills confetti");
+});
+
+test("a wrong line of overlays is skipped and reported, and the others still count", () => {
+	const wrong = [null, "confetti", 3, {}, { show: "rain" }, { show: "constructor" }, { show: "confetti", from: "12-31" }, { show: "confetti", to: "12-31" }, { show: "confetti", from: "31-12", to: "31-12" },
+		{ show: "confetti", from: null, to: null }, { show: "confetti", amount: -1 }, { show: "confetti", amount: 6 }, { show: "confetti", amount: "1" }, { show: "confetti", amount: NaN }, { show: "confetti", dark: "yes" }, { show: "confetti", form: "12-31" }];
+	for (const line of wrong) {
+		const page = start({ ...north, overlays: [line, { show: "hearts" }], testDate: "2027-12-20" });
+		assert.equal(page.scene(), "hills hearts", JSON.stringify(line));
+		assert.equal(page.log.error.length, 1, JSON.stringify(line));
+		assert.ok(page.log.error[0].includes("number 1 of overlays"));
+	}
+	for (const overlays of ["confetti", { show: "confetti" }, null, 3]) {
+		const page = start({ ...north, overlays, testDate: "2027-12-20" });
+		assert.equal(page.scene(), "hills snow", JSON.stringify(overlays));
+		assert.equal(page.log.error.length, 1);
+	}
+});
+
 test("the light follows the sun, unless it is chosen, and Christmas has none", () => {
 	const page = start({ ...north, testDate: "2027-07-10T12:00" }), light = () => page.parts[0].wanted.background.light;
 	assert.equal(light(), "day");

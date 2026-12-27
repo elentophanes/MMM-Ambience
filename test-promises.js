@@ -23,5 +23,5 @@ test("the performance check runs, and stops at a wrong word", () => {
 	assert.equal(good.status, 0, good.stderr);
 	const wrong = run("lihgt");
 	assert.notEqual(wrong.status, 0);
-	assert.match(wrong.stderr, /Use one of: scenes, light, borders, mirror/);
+	assert.match(wrong.stderr, /Use one of: scenes, light, overlays, borders, mirror, memory/);
 });
