@@ -8,7 +8,7 @@
 | Every background, overlay, visitor and border can be drawn, in three screen sizes and both qualities | `node --run test`, on a pretend canvas |
 | No internet, no storage, no text used as page code | `node --run test`: `test-promises.js` searches the code for it |
 | Drawing hasn't become much slower, and memory stays low | `perf_check.json` has the limits, for the author's own tool on a PC |
-| Nothing stays in memory | The same tool: 546 changes of scene, overlay and border, as in 45 minutes on a mirror, played fast. It compares the memory in use before and after |
+| Nothing stays in memory | The same tool: over 500 changes of scene, overlay and border, as in 45 minutes or more on a mirror, played fast. It compares the memory in use before and after |
 | Code style and common mistakes | `node --run lint` |
 | Passwords, personal data and risky code in the repository | the author's release check |
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0 (not released yet)
+## 0.8.0 (2026-12-30)
 
 - Four new borders for holidays that move: `advent`, `diwali`, `holi` and `lunarnewyear`. They are off until you choose them, for example with
   `holidays: ["advent", "diwali", "holi", "lunar-new-year"]`. Without that, nothing changes, except that the demo of the borders is longer

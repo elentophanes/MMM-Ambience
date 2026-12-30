@@ -36,7 +36,11 @@ function playScenes (quality) {
 	}
 }
 
-// Another scene, overlay and border. After 546 turns all of them are back where they were
+// After this many turns the scene, overlay and border are all back where they were. It follows the length of the three lists
+const divisor = (a, b) => b ? divisor(b, a % b) : a;
+const cycle = [Object.keys(scenes), overlays, borders].reduce((turns, { length }) => turns * length / divisor(turns, length), 1);
+
+// Another scene, overlay and border
 function change (page, turn) {
 	const names = Object.keys(scenes);
 	page.canvases.length = 0;	// the pretend page remembers every canvas, and a browser doesn't
@@ -78,7 +82,7 @@ const kinds = {
 	// in the first half hour, and then stops
 	memory () {
 		if (!globalThis.gc) throw new Error("Start this one with: node --expose-gc");
-		const page = run({ ...config, quality: "full" }, size), warmUp = 182, round = 546, used = [];
+		const page = run({ ...config, quality: "full" }, size), warmUp = 182, round = cycle * Math.ceil(500 / cycle), used = [];
 		for (let turn = 0, number = 0; turn <= warmUp + round; turn++) {
 			change(page, turn);
 			for (let i = 0; i < 3; i++) picture(page, number++);
