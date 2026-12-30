@@ -48,11 +48,11 @@ const Ambience = {
 
 	// The backgrounds and the overlays each have their own dates, and the border has its calendar. The first line that fits is used.
 	// borders: comes with these borders of the calendar, and stays when a daily border or the train takes over.
-	// south: the dates in the southern hemisphere. amount: how many, as a part of the setting "snowflakes"
+	// Diwali has no scene: its lamps and garlands look best on black. south: the dates in the southern hemisphere. amount: how many, as a part of the setting "snowflakes"
 	schedules: {
 		background: [
 			{ show: "hills", borders: ["garland", "candles", "xmas", "lights", "newyear"] },
-			{ show: "none", borders: ["none"] },
+			{ show: "none", borders: ["none", "diwali"] },
 			{ show: "lake", from: "12-01", to: "02-29", south: { from: "06-01", to: "08-31" } },
 			{ show: "spring", from: "03-01", to: "05-31", south: { from: "09-01", to: "11-30" } },
 			{ show: "summer", from: "06-01", to: "08-31", south: { from: "12-01", to: "02-29" } },
@@ -60,7 +60,7 @@ const Ambience = {
 		],
 		overlay: [
 			{ show: "snow", borders: ["garland", "candles", "xmas", "lights", "newyear"] },
-			{ show: "none", borders: ["none"] },
+			{ show: "none", borders: ["none", "diwali"] },
 			{ show: "snow", amount: 0.6, from: "12-01", to: "02-29", south: { from: "06-01", to: "08-31" } },
 			{ show: "petals", amount: 0.35, from: "03-01", to: "05-31", south: { from: "09-01", to: "11-30" } },
 			{ show: "leaves", amount: 0.35, from: "09-01", to: "11-30", south: { from: "03-01", to: "05-31" } }
@@ -127,7 +127,7 @@ const Ambience = {
 		const strange = Object.keys(line).find((key) => !known.includes(key));
 		if (strange) return `unknown "${strange}", use ${known.join(", ")}`;
 		if ((line.from === undefined) !== (line.to === undefined)) return "from and to are needed together";
-		if (line.from !== undefined && [line.from, line.to].some((text) => BordersCalendar.parseDay(text, 2000) === null)) return "can't read from or to, use for example \"12-31\"";
+		if (line.from !== undefined && [line.from, line.to].some((text) => BordersCalendar.parseDay(text, BordersCalendar.sampleYear) === null)) return "can't read from or to, use for example \"12-31\"";
 		if (line.amount !== undefined && !(typeof line.amount === "number" && line.amount >= 0 && line.amount <= 5)) return "amount has to be a number from 0 to 5";
 		if (line.dark !== undefined && typeof line.dark !== "boolean") return "dark has to be true or false";
 		return null;

@@ -3,6 +3,8 @@
      The page starts with display=screen. Settings can go in the address: ?display=mirror&backgroundBrightness=0.7&layers=background,border
      The date: ?testDate=2027-04-25  or  ?testDate=2026-12-23T22:10&daily=all&calendar=swedish
      The place is Greenwich, unless the address has another one: ?lat=40&lon=-75
+     All settings at once, as JSON: #settings={"scene":"winter","overlays":[{"show":"confetti"}]}  This shows exactly those settings,
+     with the defaults of the module and without the buttons. For an editor that has this page in a frame
      For testing: ?speedMeter=true&quality=light, and ?only=below or ?only=above leaves out the other copy of the module -->
 <html lang="en">
 <head>
@@ -51,7 +53,12 @@
 <div class="region fullscreen above"></div>
 <script>
 	// Small stand-ins for the parts of MagicMirror that the module uses
-	const Log = console;
+	const errors = [];
+	const Log = Object.assign(Object.create(console), { error (...parts) {
+		console.error(...parts);
+		errors.push(parts.map((part) => part?.message ?? part).join(" "));
+		document.documentElement.dataset.errors = JSON.stringify(errors);	// an editor around this page can read them here
+	} });
 	const Module = { register (name, definition) { this.definition = definition; } };
 	const copies = [];
 	const MM = { getModules: () => copies };
@@ -59,14 +66,31 @@
 		if (key === "layers") return [key, value.split(",").filter(Boolean)];
 		return [key, ["true", "false"].includes(value) || (value !== "" && !Number.isNaN(Number(value))) ? JSON.parse(value) : value];
 	}));
-	const { only, ...own } = settings;
-	if (own.daily) own.daily = { during: own.daily };
-	if (own.overlays) own.overlays = own.overlays.split(",").map((show) => ({ show }));
-	for (const key of ["holidays", "trainDays"]) if (own[key]) own[key] = own[key].split(",");
-	own.lat ??= 51.48;
-	own.lon ??= 0;
-	own.display ??= "screen";
-	for (const name of ["frost", "spiderweb", "blossom"]) own[name] = { mode: "cycle", growTime: 20 };	// faster than on a mirror
+	// The settings after #settings=, or null when there are none
+	const readAll = () => {
+		const start = "#settings=";
+		if (!location.hash.startsWith(start)) return null;
+		try {
+			const all = JSON.parse(decodeURIComponent(location.hash.slice(start.length)));
+			if (all && typeof all === "object" && !Array.isArray(all)) return all;
+			Log.error("The settings in the address have to be one object.");
+		} catch (error) {
+			Log.error("Can't read the settings in the address:", error.message);
+		}
+		return null;
+	};
+	const all = readAll();
+	window.addEventListener("hashchange", () => location.reload());
+	const { only, ...own } = all ?? settings;
+	if (!all) {
+		if (own.daily) own.daily = { during: own.daily };
+		if (own.overlays) own.overlays = own.overlays.split(",").map((show) => ({ show }));
+		for (const key of ["holidays", "trainDays"]) if (own[key]) own[key] = own[key].split(",");
+		own.lat ??= 51.48;
+		own.lon ??= 0;
+		own.display ??= "screen";
+		for (const name of ["frost", "spiderweb", "blossom"]) own[name] = { mode: "cycle", growTime: 20 };	// faster than on a mirror
+	}
 	document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "MMM-Ambience.css" }));
 </script>
 <script src="borders-calendar.js"></script>
@@ -189,7 +213,8 @@
 		document.body.classList.add("clean");
 	} });
 	addRow("Page", hide, "click anywhere to bring them back");
-	document.addEventListener("click", () => document.body.classList.remove("clean"));
+	if (all) document.body.classList.add("clean");
+	else document.addEventListener("click", () => document.body.classList.remove("clean"));
 
 	const update = () => {
 		const now = Ambience.chooser.now(), background = Ambience.choose("background").show, { border, country } = Ambience.chooser.wanted();

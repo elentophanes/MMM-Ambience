@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (not released yet)
+
+- Four new borders for holidays that move: `advent`, `diwali`, `holi` and `lunarnewyear`. They are off until you choose them, for example with
+  `holidays: ["advent", "diwali", "holi", "lunar-new-year"]`. Without that, nothing changes, except that the demo of the borders is longer
+- Advent comes only on the four Sundays before Christmas, with one more candle each time
+- `"advent"`, `"diwali"`, `"holi"` and `"lunar-new-year"` can be used as moving days in your own lines and overlays, such as `from: "diwali-1"`
+- `preview.html` can receive all settings at once, as JSON after `#settings=` in its address, and then shows exactly those, without
+  the buttons. That is for editors that show the page in a frame
+
 ## 0.7.2 (2026-12-27)
 
 Nothing changes on the mirror. There is a [live preview](https://elentophanes.github.io/MMM-Ambience/preview.html) now, to try

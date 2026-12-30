@@ -61,7 +61,7 @@ class BorderChooser {
 		return name === "none" || BordersCalendar.names.includes(name);
 	}
 
-	// The setting "holidays" as lines of a calendar. A text is a country, and anything else is a line already
+	// The setting "holidays" as lines of a calendar. A text is a country or a holiday, and anything else is a line already
 	holidayLines () {
 		const { holidays } = BordersCalendar;
 		return [this.config.holidays ?? []].flat().flatMap((item) => {
@@ -204,9 +204,9 @@ class BorderChooser {
 		return wanted;
 	}
 
-	// Two borders with the same key look the same. Presents only make a difference to the train
+	// Two borders with the same key look the same. Presents only make a difference to the train, and the date to the candles of Advent
 	key ({ border, country, start, presents }) {
-		return [border, country, start, border === "railway" && Boolean(presents)].join("|");
+		return [border, country, start, border === "railway" && Boolean(presents), ...(border === "advent" ? [BordersCalendar.adventCandles(this.now())] : [])].join("|");
 	}
 
 	// In the demo: number and name, such as "3/13 railway". Otherwise empty
@@ -217,7 +217,7 @@ class BorderChooser {
 
 	// The options for createBorder()
 	options ({ country, isDemo, seconds }) {
-		const options = { country };
+		const options = { country, candles: BordersCalendar.adventCandles(this.now()) };
 		for (const [name, settings] of Object.entries(this.growing)) {
 			options[name] = { ...settings };
 			if (!isDemo) continue;

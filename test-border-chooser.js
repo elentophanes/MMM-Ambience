@@ -64,6 +64,30 @@ test("the demo shows a name, and the growing borders fit in one turn", () => {
 	assert.equal(chooser.label(chooser.wanted()), "");
 });
 
+test("the holidays of many countries only come when they are chosen", () => {
+	const on = (holidays, ...date) => make({ holidays }).chooser.wanted(new Date(...date, 12)).border;
+	const days = { advent: [2027, 11, 5], diwali: [2027, 9, 29], holi: [2027, 2, 21], "lunar-new-year": [2027, 1, 6] };
+	const without = { advent: "garland", diwali: "halloween", holi: "weather", "lunar-new-year": "frost" };
+	for (const [name, day] of Object.entries(days)) {
+		assert.equal(on([], ...day), without[name]);
+		assert.equal(on(name, ...day), name.replaceAll("-", ""));
+		assert.equal(on(["sweden", ` ${name.toUpperCase()} `], ...day), name.replaceAll("-", ""));
+	}
+});
+
+test("Advent is drawn again when a candle is added, and other borders are not", () => {
+	const { chooser } = make({ schedule: [{ border: "advent" }] });
+	const look = (day, border = "advent") => {
+		chooser.now = () => new Date(2027, 11, day, 12);
+		return [chooser.key({ border }), chooser.options({ border }).candles];
+	};
+	assert.equal(look(4)[1], 1);
+	assert.equal(look(5)[1], 2);
+	assert.notEqual(look(4)[0], look(5)[0]);
+	assert.equal(look(5)[0], look(6)[0]);
+	assert.equal(look(4, "xmas")[0], look(5, "xmas")[0]);
+});
+
 test("mistakes are reported, and the defaults are used", () => {
 	const { chooser, errors } = make({ calendar: "martian", border: "tinsel", holidays: ["atlantis"], trainDays: ["today"], frost: { mode: "fast" }, daily: { bedtime: "late" } });
 	assert.equal(errors.length, 6);

@@ -169,7 +169,7 @@ These settings are the same as in MMM-SeasonalBorders, and its README explains t
 |---|---|---|
 | `lat`, `lon` | none | Where the mirror is. Without them there is no aurora, sunrise, dew, sunset or stars, and there are no fireworks |
 | `calendar` | `"auto"` | [Which calendar](https://github.com/elentophanes/MMM-SeasonalBorders#calendars) |
-| `holidays` | `[]` | [The days of a country, and your own days](https://github.com/elentophanes/MMM-SeasonalBorders#holidays) |
+| `holidays` | `[]` | [The days of a country, and your own days](https://github.com/elentophanes/MMM-SeasonalBorders#holidays), and [Advent, Diwali, Holi and Lunar New Year](#advent-diwali-holi-and-lunar-new-year) |
 | `schedule` | none | [Your own calendar](https://github.com/elentophanes/MMM-SeasonalBorders#your-own-calendar) |
 | `trainDays` | `[]` | Days with the train and presents, such as birthdays: `["03-07"]` |
 | `daily` | seasons only | [The borders for a part of the day](https://github.com/elentophanes/MMM-SeasonalBorders#daily-borders) |
@@ -181,6 +181,30 @@ These settings are the same as in MMM-SeasonalBorders, and its README explains t
 The Christmas scene follows the borders `garland`, `candles`, `xmas`, `lights` and `newyear` in the calendar. The backgrounds
 and overlays of the four seasons have their own dates, whatever the border is. On a day with the border `"none"` in your own
 calendar there is no scene either. `border`, `demo` and `trainDays` don't change the scene.
+
+### Advent, Diwali, Holi and Lunar New Year
+
+These four have a border of their own, and are off until you choose them with `holidays`. You can mix them with countries:
+
+```js
+holidays: ["sweden", "advent", "diwali", "holi", "lunar-new-year"],
+```
+
+| `holidays` | Border | When |
+|---|---|---|
+| `"advent"` | `advent`: paper stars, straw ornaments and four candles, with one more burning each time | Only on the four Sundays before Christmas. On the days between, the calendar goes on |
+| `"diwali"` | `diwali`: marigold garlands, rangoli patterns and clay lamps, without a background | The day of Lakshmi Puja and the day before, as in Delhi: 28 and 29 October 2027 |
+| `"holi"` | `holi`: splashes of paint, handprints, plates of coloured powder, and clouds of colour that burst | The day of the colours and the day before, with the bonfire, as in Delhi: 21 and 22 March 2027 |
+| `"lunar-new-year"` | `lunarnewyear`: red lanterns, firecrackers, plum blossom, and a dragon that comes by | New Year's Eve and the first three days, as in China: 5 to 8 February 2027 |
+
+- When two holidays fall on the same day, the first one in the list goes first.
+- The dates of Diwali, Holi and Lunar New Year are in the module for 2027 to 2036. In other years these three don't come.
+- Diwali and Holi can be a day earlier or later where you live, and Lunar New Year in Korea or Vietnam. For other days, use a line of your own:
+  `{ border: "diwali", from: "10-30", to: "10-31" }`.
+- `"advent"` (the first Sunday), `"diwali"`, `"holi"` and `"lunar-new-year"` are also moving days for your own lines. This gives fireworks on the
+  evening of Diwali: `overlays: [{ show: "fireworks", from: "diwali", to: "diwali", dark: true }]`.
+
+Do you celebrate one of these, and is something not right? Please open an [issue](https://github.com/elentophanes/MMM-Ambience/issues).
 
 ## Notifications
 
