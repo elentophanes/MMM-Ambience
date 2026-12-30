@@ -2,7 +2,7 @@
 /* Draws the overlays, in front of the text.
 
    createOverlay(name, W, H, { count, speed }) returns { fps, draw(c, t) }. t is the time in seconds, and the canvas is empty.
-   count: how much there is, 100 is normal. For snow, petals, leaves and confetti it is the number of pieces.
+   count: how much there is, 100 is normal. For snow, petals, leaves, plumblossom and confetti it is the number of pieces.
    speed: 1 is normal. Slower looks smoother with few pictures a second.
    Uses seeded() and newCanvas() from borders-draw.js. */
 
@@ -57,15 +57,38 @@ function createOverlay(name, W, H, { count = 100, speed = 1 } = {}) {
 		} };
 	}
 
-	// Petals or leaves that turn while they fall
-	function makeFalling(colours, small, large, slowest, fastest) {
+	// One petal or leaf of each colour
+	function leafShapes(colours) {
 		const SIZE = 48;
-		const images = colours.map((colour) => {
+		return colours.map((colour) => {
 			const canvas = newCanvas(SIZE, SIZE), c = canvas.getContext("2d"), m = SIZE / 2;
 			c.fillStyle = colour; c.beginPath(); c.moveTo(2, m); c.quadraticCurveTo(m, 2, SIZE - 2, m); c.quadraticCurveTo(m, SIZE - 2, 2, m); c.fill();
 			c.strokeStyle = "rgba(90,45,25,.3)"; c.lineWidth = 2; c.beginPath(); c.moveTo(5, m); c.lineTo(SIZE - 5, m); c.stroke();
 			return canvas;
 		});
+	}
+
+	// Loose round petals of a plum tree, and one whole flower for every three of them. The same colours as in the border for Lunar New Year
+	function plumShapes() {
+		const shapes = [];
+		for (const [petal, heart] of [["#ff9db5", "#d23a63"], ["#f4587c", "#a3123d"], ["#ffd3dd", "#e0668a"], ["#e63a55", "#8d0f2c"]]) {
+			const disc = (c, x, y, r, colour) => { c.fillStyle = colour; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+			const flower = stamp(48, (c) => {
+				for (let i = 0; i < 5; i++) disc(c, 13.5 * Math.cos(i * TAU / 5), 13.5 * Math.sin(i * TAU / 5), 9.8, petal);
+				disc(c, 0, 0, 7, heart);
+				for (let i = 0; i < 7; i++) disc(c, 11 * Math.cos(i * TAU / 7), 11 * Math.sin(i * TAU / 7), 1.6, "#ffe08a");
+			});
+			const loose = stamp(48, (c) => {
+				disc(c, 0, 0, 13, petal);
+				c.globalAlpha = .45; disc(c, -9, 0, 4, heart);		// where it was attached
+			});
+			shapes.push(flower, loose, loose, loose);
+		}
+		return shapes;
+	}
+
+	// Pictures that turn while they fall
+	function makeFalling(images, small, large, slowest, fastest) {
 		const bits = Array.from({ length: count }, (_, i) => ({
 			image: images[i % images.length], size: between(small, large) * U, x: rnd() * W, y: rnd() * H, speed: between(slowest, fastest) * U * speed,
 			wind: between(8, 20) * U, sway: between(20, 50) * U, v: between(.5, .9), spin: between(.5, 1.1) * (rnd() < .5 ? -1 : 1), p: rnd() * TAU
@@ -217,8 +240,9 @@ function createOverlay(name, W, H, { count = 100, speed = 1 } = {}) {
 
 	return {
 		snow: makeSnow,
-		petals: () => makeFalling(["#f6cfda", "#f3b9cb", "#fbe6ec"], 9, 18, 28, 64),
-		leaves: () => makeFalling(["#d9963a", "#b9502b", "#e2b454", "#9c3a2c"], 17, 34, 32, 72),
+		petals: () => makeFalling(leafShapes(["#f6cfda", "#f3b9cb", "#fbe6ec"]), 9, 18, 28, 64),
+		leaves: () => makeFalling(leafShapes(["#d9963a", "#b9502b", "#e2b454", "#9c3a2c"]), 17, 34, 32, 72),
+		plumblossom: () => makeFalling(plumShapes(), 17, 32, 28, 64),
 		fireworks: makeFireworks,
 		confetti: makeConfetti,
 		hearts: makeHearts,

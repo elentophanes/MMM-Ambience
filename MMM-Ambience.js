@@ -44,7 +44,7 @@ const Ambience = {
 		summer: { skyline: { screen: 0.59, mirror: 0.82 }, hasLight: true },
 		autumn: { skyline: { screen: 0.56, mirror: 0.82 }, hasLight: true }
 	},
-	overlays: ["snow", "petals", "leaves", "fireworks", "confetti", "hearts", "raindrops"],	// the last four only come when someone asks for them
+	overlays: ["snow", "petals", "leaves", "plumblossom", "fireworks", "confetti", "hearts", "raindrops"],	// the last four only come when someone asks for them
 
 	// The backgrounds and the overlays each have their own dates, and the border has its calendar. The first line that fits is used.
 	// borders: comes with these borders of the calendar, and stays when a daily border or the train takes over.
@@ -59,6 +59,7 @@ const Ambience = {
 			{ show: "autumn", from: "09-01", to: "11-30", south: { from: "03-01", to: "05-31" } }
 		],
 		overlay: [
+			{ show: "plumblossom", amount: 0.35, borders: ["lunarnewyear"] },
 			{ show: "snow", borders: ["garland", "candles", "xmas", "lights", "newyear"] },
 			{ show: "none", borders: ["none", "diwali"] },
 			{ show: "snow", amount: 0.6, from: "12-01", to: "02-29", south: { from: "06-01", to: "08-31" } },

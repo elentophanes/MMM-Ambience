@@ -230,7 +230,7 @@
       "additionalProperties": false,
       "required": ["show"],
       "properties": {
-        "show": { "enum": ["snow", "petals", "leaves", "fireworks", "confetti", "hearts", "raindrops", "none"] },
+        "show": { "enum": ["snow", "petals", "leaves", "plumblossom", "fireworks", "confetti", "hearts", "raindrops", "none"] },
         "amount": { "description": "A part of snowflakes.", "type": "number", "minimum": 0, "maximum": 5, "default": 1 },
         "from": { "$ref": "#/definitions/day" },
         "to": { "$ref": "#/definitions/day" },

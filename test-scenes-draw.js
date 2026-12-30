@@ -30,7 +30,7 @@ for (const name of Object.keys(backgrounds)) {
 }
 
 // How many things are drawn in every picture, when "count" is the setting. The fireworks have their own test
-const pieces = { snow: (count) => count, petals: (count) => count, leaves: (count) => count, confetti: (count) => count, hearts: (count) => Math.ceil(count * 0.3), raindrops: (count) => Math.ceil(count * 1.6) };
+const pieces = { snow: (count) => count, petals: (count) => count, leaves: (count) => count, plumblossom: (count) => count, confetti: (count) => count, hearts: (count) => Math.ceil(count * 0.3), raindrops: (count) => Math.ceil(count * 1.6) };
 
 for (const name of overlays) {
 	test(`draws the overlay ${name}`, () => {

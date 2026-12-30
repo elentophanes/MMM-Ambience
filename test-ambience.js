@@ -136,6 +136,22 @@ test("the amount of snow, petals and leaves", () => {
 	}
 });
 
+test("plum blossom instead of snow at Lunar New Year, and only when that holiday is chosen", () => {
+	const holidays = ["lunar-new-year"], quiet = { ...north, holidays, daily: { during: "never" } }, page = start(quiet);
+	for (const [date, expected] of [["2027-02-04", "lake snow"], ["2027-02-05", "lake plumblossom"], ["2027-02-08", "lake plumblossom"], ["2027-02-09", "lake snow"], ["2028-01-26", "lake plumblossom"]]) {
+		page.goTo(date);
+		assert.equal(page.scene(), expected, date);
+	}
+	page.goTo("2027-02-06");
+	assert.equal(page.now(), "lake plumblossom lunarnewyear");
+	assert.equal(page.parts[0].wanted.overlay.amount, 0.35);
+	assert.equal(start({ ...quiet, ...south, testDate: "2027-02-06" }).scene(), "summer plumblossom");
+	assert.equal(start({ ...quiet, trainDays: ["02-06"], testDate: "2027-02-06" }).now(), "lake plumblossom railway");	// stays when another border takes over
+	assert.equal(start({ ...quiet, overlays: [{ show: "fireworks" }], testDate: "2027-02-06" }).scene(), "lake fireworks");	// someone's own goes first
+	assert.equal(start({ ...quiet, scene: "winter", testDate: "2027-02-06" }).scene(), "lake snow");
+	assert.equal(start({ ...quiet, holidays: [], testDate: "2027-02-06" }).scene(), "lake snow");
+});
+
 test("someone's own overlays go before the scene, on their own dates", () => {
 	const overlays = [{ show: "fireworks", from: "12-31", to: "01-01" }, { show: "hearts", amount: 0.5, from: "02-14", to: "02-14" }, { show: "confetti", from: "easter", to: "easter+1" }, { show: "none", from: "10-05", to: "10-06" }];
 	const page = start({ ...north, overlays, testDate: "2027-12-30" });

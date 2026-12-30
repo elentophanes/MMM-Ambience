@@ -1881,7 +1881,7 @@ function createBorder(name, still, W, H, options = {}) {
 		const n = Math.max(2, Math.round(W / 216)), gap = W / n;
 		for (let i = 0; i < n; i++) for (const [k, p] of swag(i * gap, (i + 1) * gap, 10, 26, 12).entries()) if (k % 2) mango(p.x, p.y, (rnd() - .5) * .25, 40);
 		for (let i = 0; i < n; i++) for (const [k, p] of swag(i * gap, (i + 1) * gap, 10, 26, 15).entries()) if (k < 15) marigold(p.x, p.y, 10.5, k % 5 < 3 ? 0 : 1);
-		for (let i = 1; i < n; i++) { for (let k = 0; k < 6; k++) marigold(i * gap, 14 + k * 13, 9.5, k % 2); bell(i * gap, 87); }
+		for (let i = 1; i < n; i++) { for (let k = 0; k < 2; k++) marigold(i * gap, 14 + k * 13, 9.5, k % 2); bell(i * gap, 35); }		// short, because the date is often just below
 		// Down the sides: a long strand, with leaves and a bell at the end
 		for (const right of [false, true]) {
 			const x = right ? W - 18 : 18, bottom = H - 190;

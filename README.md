@@ -133,8 +133,8 @@ Then restart MagicMirror.
 
 ### Your own overlays
 
-The overlay is what moves in front of the text: `snow`, `petals`, `leaves`, `fireworks`, `confetti`, `hearts` or `raindrops`.
-The first three come with the scenes. With `overlays` you choose one yourself, on the days you want.
+The overlay is what moves in front of the text: `snow`, `petals`, `leaves`, `plumblossom`, `fireworks`, `confetti`,
+`hearts` or `raindrops`. The first three come with the scenes, and `plumblossom` with [Lunar New Year](#advent-diwali-holi-and-lunar-new-year). With `overlays` you choose one yourself, on the days you want.
 
 ![Fireworks, confetti, hearts and raindrops, each in front of a scene](https://raw.githubusercontent.com/elentophanes/Mirror-Modules-Media/main/ambience/overlays.png)
 
@@ -195,9 +195,10 @@ holidays: ["sweden", "advent", "diwali", "holi", "lunar-new-year"],
 | `"advent"` | `advent`: paper stars, straw ornaments and four candles, with one more burning each time | Only on the four Sundays before Christmas. On the days between, the calendar goes on |
 | `"diwali"` | `diwali`: marigold garlands, rangoli patterns and clay lamps, without a background | The day of Lakshmi Puja and the day before, as in Delhi: 28 and 29 October 2027 |
 | `"holi"` | `holi`: splashes of paint, handprints, plates of coloured powder, and clouds of colour that burst | The day of the colours and the day before, with the bonfire, as in Delhi: 21 and 22 March 2027 |
-| `"lunar-new-year"` | `lunarnewyear`: red lanterns, firecrackers, plum blossom, and a dragon that comes by | New Year's Eve and the first three days, as in China: 5 to 8 February 2027 |
+| `"lunar-new-year"` | `lunarnewyear`: red lanterns, firecrackers, plum blossom, and a dragon that comes by. Petals and flowers of the plum tree fall instead of the snow | New Year's Eve and the first three days, as in China: 5 to 8 February 2027 |
 
 - When two holidays fall on the same day, the first one in the list goes first.
+- The flowers and lanterns of `lunarnewyear` can cover text or a QR code close to the edge of the screen.
 - The dates of Diwali, Holi and Lunar New Year are in the module for 2027 to 2036. In other years these three don't come.
 - Diwali and Holi can be a day earlier or later where you live, and Lunar New Year in Korea or Vietnam. For other days, use a line of your own:
   `{ border: "diwali", from: "10-30", to: "10-31" }`.
@@ -216,7 +217,7 @@ Other modules can send these:
 | `AMBIENCE_SCENE_RESET` | none | Goes back to the calendar, for the background and the overlay |
 | `AMBIENCE_BACKGROUND_SET` | `{ background: "summer", minutes: 30 }` | Changes only the background: `hills`, `lake`, `spring`, `summer`, `autumn` or `none` |
 | `AMBIENCE_BACKGROUND_RESET` | none | Goes back to the calendar |
-| `AMBIENCE_OVERLAY_SET` | `{ overlay: "leaves", amount: 0.35, minutes: 30 }` | Changes only the overlay: `snow`, `petals`, `leaves`, `fireworks`, `confetti`, `hearts`, `raindrops` or `none`. `amount` is a part of `snowflakes`, and can be left out |
+| `AMBIENCE_OVERLAY_SET` | `{ overlay: "leaves", amount: 0.35, minutes: 30 }` | Changes only the overlay: `snow`, `petals`, `leaves`, `plumblossom`, `fireworks`, `confetti`, `hearts`, `raindrops` or `none`. `amount` is a part of `snowflakes`, and can be left out |
 | `AMBIENCE_OVERLAY_RESET` | none | Goes back to the calendar |
 
 The border has its own messages, the same as [in MMM-SeasonalBorders](https://github.com/elentophanes/MMM-SeasonalBorders#notifications):

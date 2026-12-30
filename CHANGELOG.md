@@ -4,6 +4,7 @@
 
 - Four new borders for holidays that move: `advent`, `diwali`, `holi` and `lunarnewyear`. They are off until you choose them, for example with
   `holidays: ["advent", "diwali", "holi", "lunar-new-year"]`. Without that, nothing changes, except that the demo of the borders is longer
+- A new overlay, `plumblossom`: falling petals and flowers of the plum tree. It comes with Lunar New Year, instead of the snow, and you can use it on your own dates
 - Advent comes only on the four Sundays before Christmas, with one more candle each time
 - `"advent"`, `"diwali"`, `"holi"` and `"lunar-new-year"` can be used as moving days in your own lines and overlays, such as `from: "diwali-1"`
 - `preview.html` can receive all settings at once, as JSON after `#settings=` in its address, and then shows exactly those, without
