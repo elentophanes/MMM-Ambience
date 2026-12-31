@@ -60,6 +60,7 @@ const kinds = {
 				page.send("AMBIENCE_OVERLAY_SET", { overlay });
 				play(page);
 			}
+			play(run({ ...config, quality, scene: "none", border: "none", overlays: [{ show: "own", items: ["A", "B"], count: 100 }] }, size));
 		}
 	},
 	borders () {

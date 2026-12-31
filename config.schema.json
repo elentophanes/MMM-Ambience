@@ -10,6 +10,12 @@
       "enum": ["auto", "christmas", "winter", "spring", "summer", "autumn", "none"],
       "default": "auto"
     },
+    "backgrounds": {
+      "description": "Your own backgrounds, such as a photo. The first line that fits is used, instead of the background of the scene.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/background" },
+      "default": []
+    },
     "overlays": {
       "description": "Your own overlays. The first line that fits is used, instead of the overlay of the scene.",
       "type": "array",
@@ -233,19 +239,51 @@
       "type": "string",
       "pattern": "^((0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])|(advent|diwali|holi|lunar-new-year|midsummer|easter|thanksgiving-canada|thanksgiving-usa)([+-]\\d+)?)$"
     },
+    "file": {
+      "description": "Your own picture, in the folder custom of the module, such as \"custom/photo.jpg\".",
+      "type": "string",
+      "pattern": "^custom(/(?!\\.{1,2}(/|$))[^/\\\\]+)+\\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[sS][vV][gG]|[gG][iI][fF]|[aA][vV][iI][fF])$"
+    },
+    "background": {
+      "description": "One line of backgrounds. Without dates it counts all year.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["show"],
+      "properties": {
+        "show": { "anyOf": [{ "$ref": "#/definitions/file" }, { "enum": ["hills", "lake", "spring", "summer", "autumn", "none"] }] },
+        "from": { "$ref": "#/definitions/day" },
+        "to": { "$ref": "#/definitions/day" },
+        "dark": { "description": "Only after dark.", "type": "boolean", "default": false },
+        "brightness": { "description": "0.6 for your own file, and 1 for the others, unless you choose another one.", "type": "number", "minimum": 0, "maximum": 1 },
+        "fit": { "description": "For your own file. \"cover\" fills the screen and cuts off the edges. \"contain\" shows all of it, with black around it.", "enum": ["cover", "contain"], "default": "cover" }
+      },
+      "dependencies": { "from": ["to"], "to": ["from"] }
+    },
     "overlay": {
       "description": "One line of overlays. Without dates it counts all year.",
       "type": "object",
       "additionalProperties": false,
       "required": ["show"],
       "properties": {
-        "show": { "enum": ["snow", "petals", "leaves", "plumblossom", "fireworks", "confetti", "hearts", "raindrops", "none"] },
+        "show": { "enum": ["snow", "petals", "leaves", "plumblossom", "fireworks", "confetti", "hearts", "raindrops", "own", "none"] },
         "amount": { "description": "A part of snowflakes.", "type": "number", "minimum": 0, "maximum": 5, "default": 1 },
         "from": { "$ref": "#/definitions/day" },
         "to": { "$ref": "#/definitions/day" },
-        "dark": { "description": "Only after dark.", "type": "boolean", "default": false }
+        "dark": { "description": "Only after dark.", "type": "boolean", "default": false },
+        "items": {
+          "description": "Your own files and emojis. With \"own\" only these, and otherwise along with the overlay.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "anyOf": [{ "$ref": "#/definitions/file" }, { "type": "string", "maxLength": 20, "pattern": "^[^./\\\\]*[^./\\\\\\s][^./\\\\]*$" }] }
+        },
+        "count": { "description": "How many of your own items.", "type": "integer", "minimum": 0, "maximum": 200, "default": 25 },
+        "size": { "description": "Of the largest items, in pixels on a screen of 1080 wide. The smallest are half of that.", "type": "number", "minimum": 8, "maximum": 400, "default": 56 },
+        "move": { "enum": ["fall", "rise"], "default": "fall" },
+        "turn": { "description": "\"none\" and \"sway\" keep a photo upright.", "enum": ["sway", "spin", "none"], "default": "sway" }
       },
-      "dependencies": { "from": ["to"], "to": ["from"] }
+      "dependencies": { "from": ["to"], "to": ["from"], "count": ["items"], "size": ["items"], "move": ["items"], "turn": ["items"] },
+      "if": { "properties": { "show": { "const": "own" } } },
+      "then": { "required": ["items"] }
     },
     "line": {
       "description": "One line of a calendar. Without dates it counts all year.",

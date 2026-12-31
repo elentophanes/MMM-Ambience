@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 (not released yet)
+
+- Your own pictures. A new setting `backgrounds` shows a photo behind the text, or a background of the module on your own dates:
+  `backgrounds: [{ show: "custom/summer.jpg", from: "07-01", to: "07-31" }]`
+- Your own pictures and emojis can fall or rise in front of the text, alone or along with another overlay:
+  `overlays: [{ show: "own", items: ["🎈", "custom/logo.svg"], move: "rise" }]`
+- The files go in the folder `custom` of the module, which an update leaves alone. Without these settings nothing changes
+- `preview.html` can show your own pictures too. They stay in your browser
+
 ## 0.9.0 (2026-12-31)
 
 - New setting `pages`, for MMM-pages: choose the layers for a page, such as only the border, or nothing for a black page:

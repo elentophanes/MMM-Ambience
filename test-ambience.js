@@ -7,7 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const BordersCalendar = require("./borders-calendar.js");
 
-const scripts = ["border-chooser.js", "MMM-Ambience.js"].map((name) => new vm.Script(fs.readFileSync(path.join(__dirname, name), "utf8")));
+const scripts = ["border-chooser.js", "own-images.js", "MMM-Ambience.js"].map((name) => new vm.Script(fs.readFileSync(path.join(__dirname, name), "utf8")));
 const plain = (value) => JSON.parse(JSON.stringify(value));	// objects from another context are never deepEqual
 const north = { lat: 51.48, lon: 0 }, south = { lat: -33.9, lon: 18.4 };
 const longestTimer = 2 ** 31 - 1;	// ms, almost 25 days. The browser can't hold more, and then calls the function at once

@@ -12,7 +12,7 @@ const schema = require("./config.schema.json");
 // Load the module without MagicMirror. Its mistakes end up in "errors"
 const errors = [];
 const context = vm.createContext({ BordersCalendar: Calendar, Module: { register () {} }, Log: { error: (text) => errors.push(text) } });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "MMM-Ambience.js"), "utf8"), context);
+for (const file of ["own-images.js", "MMM-Ambience.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context);
 const Ambience = vm.runInContext("Ambience", context);
 const plain = (value) => JSON.parse(JSON.stringify(value));	// objects from another context are never deepEqual
 const { properties, definitions } = schema;
@@ -30,7 +30,7 @@ test("the module accepts the values in the schema, and refuses others", () => {
 		Ambience.readSettings();
 		return errors.length === 0;
 	};
-	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => !["overlays", "pages"].includes(name));	// after it come the settings of the border
+	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => !["backgrounds", "overlays", "pages"].includes(name));	// after it come the settings of the border
 	for (const name of own) {
 		const { enum: values, minimum, maximum, items } = properties[name];
 		for (const value of values ?? (items ? items.enum.map((item) => [item]) : [minimum, maximum])) assert.ok(isAccepted(name, value), `${name}: ${value}`);
@@ -41,16 +41,56 @@ test("the module accepts the values in the schema, and refuses others", () => {
 });
 
 test("the module accepts the overlays in the schema, and refuses others", () => {
-	const { properties: line, required } = definitions.overlay, { show, amount, dark } = line;
+	const { properties: line, required, then } = definitions.overlay, { show, amount, dark, items, count, size, move, turn } = line;
 	const problem = (value) => Ambience.overlayProblem(value);
 	assert.equal(properties.overlays.items.$ref, "#/definitions/overlay");
 	assert.deepEqual(required, ["show"]);
-	assert.deepEqual(show.enum, [...plain(Ambience.overlays), "none"]);
-	for (const name of show.enum) assert.equal(problem({ show: name, amount: amount.minimum, from: "12-31", to: "easter+1", dark: !dark.default }), null);
+	assert.deepEqual(show.enum, [...plain(Ambience.overlays), "own", "none"]);
+	for (const name of show.enum.filter((other) => other !== "own")) assert.equal(problem({ show: name, amount: amount.minimum, from: "12-31", to: "easter+1", dark: !dark.default }), null);
 	assert.equal(problem({ show: "snow", amount: amount.maximum }), null);
 	for (const wrong of [amount.minimum - 0.01, amount.maximum + 0.01]) assert.ok(problem({ show: "snow", amount: wrong }));
 	assert.ok(problem({ show: "snow", other: 1 }).includes(Object.keys(line).join(", ")));	// it names all of them
+
+	const own = { show: "own", items: ["custom/logo.svg", "A"] };
+	assert.deepEqual(then.required, ["items"]);
+	assert.ok(problem({ show: "own" }) && problem({ ...own, show: "none" }));
+	for (const name of [...plain(Ambience.overlays), "own"]) assert.equal(problem({ ...own, show: name }), null);
+	for (const wrong of [[], "A", [1], [" "], ["A".repeat(items.items.anyOf[1].maxLength + 1)]]) assert.ok(problem({ ...own, items: wrong }), JSON.stringify(wrong));
+	for (const [name, { minimum, maximum }] of Object.entries({ count, size })) {
+		for (const value of [minimum, maximum]) assert.equal(problem({ ...own, [name]: value }), null);
+		for (const value of [minimum - 1, maximum + 1, "1"]) assert.ok(problem({ ...own, [name]: value }), `${name} ${value}`);
+	}
+	assert.ok(problem({ ...own, count: 1.5 }));
+	for (const [name, { enum: values }] of Object.entries({ move, turn })) {
+		for (const value of values) assert.equal(problem({ ...own, [name]: value }), null);
+		assert.ok(problem({ ...own, [name]: "wrong" }));
+	}
 	for (const [name, other] of Object.entries(definitions.overlay.dependencies)) assert.ok(problem({ show: "snow", [name]: "12-31" }) && other.length === 1);
+});
+
+test("the module accepts the backgrounds in the schema, and refuses others", () => {
+	const { properties: line, dependencies } = definitions.background, { show, brightness, fit } = line;
+	const problem = (value) => Ambience.backgroundProblem(value);
+	assert.equal(properties.backgrounds.items.$ref, "#/definitions/background");
+	assert.deepEqual(show.anyOf[1].enum, [...Object.keys(Ambience.backgrounds), "none"]);
+	for (const name of [...show.anyOf[1].enum, "custom/a.jpg"]) assert.equal(problem({ show: name, brightness: brightness.minimum, from: "12-31", to: "easter+1", dark: true }), null);
+	for (const value of fit.enum) assert.equal(problem({ show: "custom/a.jpg", fit: value }), null);
+	assert.ok(problem({ show: "custom/a.jpg", fit: "wrong" }) && problem({ show: "hills", fit: "cover" }));
+	for (const wrong of [brightness.minimum - 0.01, brightness.maximum + 0.01, "1"]) assert.ok(problem({ show: "hills", brightness: wrong }));
+	for (const name of Object.keys(dependencies)) assert.ok(problem({ show: "hills", [name]: "12-31" }));
+	assert.ok(problem({ show: "hills", other: 1 }).includes(Object.keys(line).join(", ")));
+	for (const wrong of [undefined, null, 1, {}, { show: 1 }, { show: "snow" }, { show: "" }]) assert.ok(problem(wrong), JSON.stringify(wrong));
+});
+
+test("only files in the folder custom are allowed, in the schema and in the module", () => {
+	const file = new RegExp(definitions.file.pattern), emoji = new RegExp(definitions.overlay.properties.items.items.anyOf[1].pattern);
+	const good = ["custom/a.jpg", "custom/A photo.of us.JPEG", "custom/summer/b.png", "custom/50% #1?.webp", "custom/\u00e5.svg", "custom/a.gif", "custom/a.avif", "custom/.a.png"];
+	const bad = ["a.jpg", "custom/", "custom/.jpg/", "/custom/a.jpg", "custom/../a.jpg", "custom/./a.jpg", "custom//a.jpg", "custom/a/../../b.jpg", "../custom/a.jpg", "custom\\a.jpg", "custom/..\\a.jpg", "customs/a.jpg", "https://example.com/a.jpg", "//example.com/a.jpg", "data:image/png;base64,AA/A", "custom/a.heic", "custom/a.js", "custom/a.html", "custom/a", "custom/jpg"];
+	for (const name of good) assert.deepEqual([file.test(name), Ambience.backgroundProblem({ show: name }), Ambience.overlayProblem({ show: "own", items: [name] })], [true, null, null], name);
+	for (const name of bad) assert.ok(!file.test(name) && !emoji.test(name) && Ambience.backgroundProblem({ show: name }) && Ambience.overlayProblem({ show: "own", items: [name] }), name);
+	assert.match(Ambience.backgroundProblem({ show: "custom/a.HEIC" }), /JPG/);
+	for (const name of ["\u{1f388}", "\u2745", "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}\u200d\u{1f466}", "Hi!"]) assert.ok(emoji.test(name) && !file.test(name) && !Ambience.overlayProblem({ show: "own", items: [name] }), name);
+	assert.ok(!emoji.test(" "));
 });
 
 test("the module accepts the pages in the schema, and refuses others", () => {

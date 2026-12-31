@@ -31,6 +31,8 @@ In front of these scenes, the border with the fireflies waits for the dusk, and 
 Fireworks, confetti, hearts and raindrops are there too, but only come when you ask for them: with
 [your own dates](#your-own-overlays), or with a message from another module.
 
+You can also use [your own pictures](#your-own-pictures): a photo as the background, and pictures or emojis that fall or rise in front of the text.
+
 There are two versions of every scene:
 
 - `"mirror"`: light on black, with the scene along the bottom, so a mirror keeps reflecting. It has only been seen on a display so far:
@@ -69,7 +71,7 @@ and Diwali has no background.
 ## Try it first
 
 **[Open the live preview](https://elentophanes.github.io/MMM-Ambience/preview.html)** in your browser. It runs the real module without MagicMirror, with buttons
-for every scene, light, overlay and border, and a demo that shows the scenes in turn.
+for every scene, light, overlay and border, and a demo that shows the scenes in turn. You can try your own pictures there too: they stay in your browser.
 The same page is in the files as `preview.html`, and also works without internet.
 
 Settings can go in the address, for example
@@ -142,6 +144,7 @@ Then restart MagicMirror.
 | Setting | Default | What it does |
 |---|---|---|
 | `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` always shows that one |
+| `backgrounds` | `[]` | [Your own backgrounds](#your-own-pictures), such as a photo |
 | `overlays` | `[]` | [Your own overlays](#your-own-overlays), such as confetti at New Year |
 | `light` | `"auto"` | For the four seasons. `"auto"` follows the sun. `"day"`, `"dusk"` or `"night"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
@@ -204,9 +207,66 @@ There is one overlay at a time.
 | `from`, `to` | Month and day, or a moving day such as `"easter-1"`. Leave out both for all year |
 | `dark` | `true`: only after dark, by the sun, or by the clock without `lat` and `lon` |
 | `amount` | 0 to 5, a part of `snowflakes`. Without it, 1 |
+| `items` | [Your own pictures and emojis](#your-own-pictures) |
 
 The fireworks never burst more than three times in one second, whatever the `amount`. If someone who sees the mirror is
 sensitive to flashing light, still leave them out.
+
+### Your own pictures
+
+Put your files in a folder `custom` inside the module. An update with `git pull` leaves that folder alone:
+
+```bash
+mkdir -p ~/MagicMirror/modules/MMM-Ambience/custom
+```
+
+**A photo as the background:**
+
+```js
+backgrounds: [
+	{ show: "custom/summer.jpg", from: "07-01", to: "07-31" },
+	{ show: "hills", from: "12-20", to: "12-26" }
+]
+```
+
+The first line that fits is used, instead of the background of the scene. The overlay and the border go on as usual.
+
+| Part | What it does |
+|---|---|
+| `show` | Your file, or `"hills"`, `"lake"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` |
+| `from`, `to`, `dark` | The same as for [overlays](#your-own-overlays) |
+| `brightness` | 0 to 1. Without it, 0.6 for your own file, because text is hard to read on a bright photo, and 1 for the others |
+| `fit` | `"cover"` fills the screen and cuts off the edges. `"contain"` shows the whole photo, with black around it. Without it, `"cover"` |
+
+A photo covers the whole screen, so a mirror reflects less behind it, also with `display: "mirror"`.
+
+**Pictures and emojis that move in front of the text:**
+
+```js
+overlays: [
+	{ show: "own", items: ["🎈", "🎂", "custom/logo.svg"], move: "rise", from: "03-07", to: "03-07" },
+	{ show: "snow", items: ["custom/reindeer.png"], count: 10, from: "12-01", to: "12-26" }
+]
+```
+
+`"own"` shows only your items. With another overlay, such as `"snow"`, they come along with it.
+
+| Part | What it does |
+|---|---|
+| `items` | Files, emojis, or a text of up to 20 characters |
+| `count` | How many there are together, 0 to 200. Without it, 25 |
+| `size` | Of the largest ones, 8 to 400 pixels on a screen of 1080 wide. The smallest are half of that. Without it, 56 |
+| `move` | `"fall"` or `"rise"`. Without it, `"fall"` |
+| `turn` | `"sway"`, `"spin"` or `"none"`. Without it, `"sway"`. Use `"spin"` only for things that may be upside down |
+
+**Good to know:**
+
+- The files can be `jpg`, `png`, `webp`, `svg`, `gif` or `avif`. A moving picture stands still. The browser can't show photos in the iPhone's HEIC format: save those as JPG first.
+- The name has to be exactly the same, also the capitals. A file that can't be loaded is skipped, with an error in the log, and the scene is there instead.
+  After you add the file, restart MagicMirror.
+- Emojis need a font. On a Raspberry Pi: `sudo apt install fonts-noto-color-emoji`.
+- Anyone who can open the page of your mirror can also open the files in `custom`.
+- A photo of about 2000 pixels on its longest side is enough for a screen of 1080 x 1920. A much larger one takes more memory while it loads.
 
 ### The calendar and the borders
 

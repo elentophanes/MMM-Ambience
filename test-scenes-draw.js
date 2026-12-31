@@ -208,3 +208,172 @@ test("every border can be drawn on a page without a background, and with it agai
 		assert.deepEqual([...page.steps.keys()], ["border"], border);
 	}
 });
+
+/* ---------- Your own pictures ---------- */
+const plain = { scene: "winter", border: "none", testDate: "2027-01-20T12:00" };
+const photo = "custom/photo.jpg", logo = "custom/logo.svg", files2 = { [photo]: [4000, 3000], [logo]: [300, 100] };
+const only = (page) => page.parts[0].layers.background.box.children.at(-1);
+const keyOf = (page, part, name) => page.parts[part].layers[name].painted;
+
+test("a photo is drawn over the whole screen, and keeps its shape", () => {
+	for (const [width, height] of sizes) for (const [w, h] of [[4000, 3000], [3000, 4000], [100, 100], [5000, 10]]) for (const fit of ["cover", "contain"]) {
+		const page = openPage(files), context = page.get("newCanvas")(width, height).getContext("2d"), found = [];
+		context.drawImage = (image, ...values) => found.push(values);
+		const before = context.settings();
+		page.get("drawPhoto")(context, { naturalWidth: w, naturalHeight: h }, width, height, fit);
+		assert.deepEqual(context.settings(), before);
+		const [[x, y, wide, high]] = found, near = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} and ${b}`);
+		near(wide / high, w / h);
+		near(x + wide / 2, width / 2);
+		near(y + high / 2, height / 2);
+		if (fit === "cover") assert.ok(wide > width - 0.001 && high > height - 0.001);
+		else assert.ok(wide < width + 0.001 && high < height + 0.001);
+		near(Math.min(Math.abs(wide - width), Math.abs(high - height)), 0);
+	}
+});
+
+test("your own items fall or rise over the whole screen, and stay upright when they should", () => {
+	for (const [width, height] of sizes) for (const move of ["fall", "rise"]) for (const turn of ["sway", "spin", "none"]) for (const count of [0, 1, 25]) {
+		const page = openPage(files), context = page.get("newCanvas")(width, height).getContext("2d");
+		const { draw, fps } = page.get("createOwnItems")(["A", "a long text", { naturalWidth: 300, naturalHeight: 100 }], width, height, { count, move, turn });
+		assert.ok(fps > 0);
+		play(context, (t) => {
+			context.painted = 0;
+			draw(context, t);
+			assert.equal(context.painted, count);
+		});
+		if (count !== 1) continue;
+		// Follow one item for a while, and look where it is and how far it is turned
+		const places = [];
+		context.drawImage = (image, x, y, size) => {
+			const [a, b, c, d, e, f] = context.matrix, m = [x + size / 2, y + size / 2];
+			places.push({ y: b * m[0] + d * m[1] + f, x: a * m[0] + c * m[1] + e, angle: Math.abs(Math.atan2(b, a)) });
+		};
+		for (let i = 0; i < 6000; i++) draw(context, i / 10);
+		const steps = places.slice(1).map(({ y }, i) => y - places[i].y);
+		assert.ok(steps.filter((step) => move === "fall" ? step > 0 : step < 0).length > 0.98 * steps.length, move);
+		assert.ok(Math.min(...places.map(({ y }) => y)) < 0 && Math.max(...places.map(({ y }) => y)) > height, "it appears or disappears on the screen");
+		const turned = Math.max(...places.map(({ angle }) => angle));
+		assert.ok(turn === "none" ? turned === 0 : turn === "sway" ? turned > 0.1 && turned < 0.3 : turned > 3, `${turn}: ${turned}`);
+	}
+});
+
+test("your own photo and items come from the settings, in both qualities, and with a new size", () => {
+	for (const quality of ["full", "light"]) for (const show of ["own", "snow"]) {
+		const layer = quality === "full" ? "overlay" : "front";
+		const page = run({ ...plain, quality, backgrounds: [{ show: photo }], overlays: [{ show, items: [logo, "A"], count: 10 }], backgroundBrightness: 0.5 }, sizes[0], files2);
+		assert.deepEqual(page.asked, [photo, logo]);
+		const look = () => {
+			assert.equal(only(page).style.opacity, "0.3");	// half of 0.6
+			const [canvas] = page.parts[1].layers[layer].box.children, context = canvas.getContext("2d"), before = context.painted;
+			page.steps.get(layer).draw(1);
+			const count = context.painted - before;
+			assert.equal(count, (quality === "full" ? 10 : 6) + (show === "own" ? 0 : quality === "full" ? 100 : 60));
+		};
+		look();
+		for (const part of page.parts) part.rebuild();
+		page.work();
+		look();
+		assert.equal(page.asked.length, 2, "loaded again");
+	}
+});
+
+test("nothing changes until the file is there, and then only once", () => {
+	const page = run({ ...plain, quality: "full" }, sizes[0], files2), before = only(page), { Ambience } = page;
+	Ambience.override("background", { show: photo });
+	assert.equal(only(page), before);
+	assert.ok(keyOf(page, 0, "background").startsWith("lake"));
+	page.work();
+	assert.notEqual(only(page), before);
+	assert.ok(keyOf(page, 0, "background").startsWith(photo));
+	const painting = only(page);
+	Ambience.refresh();
+	page.work();
+	assert.equal(only(page), painting);
+});
+
+test("a file that comes too late is not shown any more, and a file that isn't needed is let go", () => {
+	const page = run({ ...plain, quality: "full" }, sizes[0], files2), { Ambience } = page;
+	Ambience.override("background", { show: photo });
+	Ambience.override("background", null);
+	page.work();
+	assert.ok(keyOf(page, 0, "background").startsWith("lake"));
+	assert.equal(Ambience.images.files.size, 0);
+	Ambience.override("background", { show: photo });
+	page.work();
+	assert.equal(Ambience.images.files.size, 1);
+	Ambience.override("background", null);
+	page.work();
+	assert.equal(Ambience.images.files.size, 0);
+});
+
+test("a file that can't be loaded is skipped, with one error, and the next line or the scene is there", () => {
+	const missing = "custom/missing.png";
+	for (const quality of ["full", "light"]) {
+		const layer = quality === "full" ? "overlay" : "front";
+		const start = (config) => run({ ...plain, quality, ...config }, sizes[0], { ...files2, [missing]: null });
+		const scene = start({ backgrounds: [{ show: missing }] });
+		assert.ok(keyOf(scene, 0, "background").startsWith("lake"));
+		scene.Ambience.refresh();
+		scene.work();	// no second error, and not tried again
+		assert.equal(scene.asked.length, 1);
+		assert.ok(keyOf(start({ backgrounds: [{ show: missing }, { show: photo }] }), 0, "background").startsWith(photo));
+		const some = start({ overlays: [{ show: "own", items: [missing, logo] }] });
+		assert.equal(some.Ambience.ownItems(some.Ambience.choose("overlay")).items.length, 1);
+		assert.ok(some.painted(layer) > 0);
+		for (const show of ["own", "snow"]) {
+			const none = start({ overlays: [{ show, items: [missing] }] });
+			assert.deepEqual([none.Ambience.choose("overlay").show, none.Ambience.ownItems(none.Ambience.choose("overlay"))], ["snow", null]);
+			assert.ok(none.painted(layer) > 50, "it doesn't snow");
+		}
+	}
+});
+
+test("your own backgrounds follow their dates, go before the scene, and make way for a message", () => {
+	const page = run({ ...plain, quality: "full", scene: "summer", backgrounds: [{ show: photo, from: "01-20", to: "01-20" }, { show: "hills", from: "01-19", to: "01-21", brightness: 0.4 }] }, sizes[0], files2);
+	const { Ambience } = page, now = () => keyOf(page, 0, "background").split("|")[0];
+	assert.equal(now(), photo);
+	page.send("AMBIENCE_BACKGROUND_SET", { background: "lake" });
+	page.work();
+	assert.equal(now(), "lake");
+	page.send("AMBIENCE_BACKGROUND_RESET");
+	page.work();
+	assert.equal(now(), photo);
+	for (const [date, name, opacity] of [["2027-01-21", "hills", "0.4"], ["2027-01-22", "summer", "1"]]) {
+		Ambience.chooser.config.testDate = date;
+		Ambience.refresh();
+		page.work();
+		assert.deepEqual([now(), only(page).style.opacity], [name, opacity]);
+	}
+});
+
+test("your own photo stays away from a black page, and is back at once", () => {
+	const page = run({ ...plain, quality: "full", backgrounds: [{ show: photo }], pages: { 2: [] } }, sizes[0], files2), painting = only(page);
+	turn(page, 2);
+	assert.equal(page.parts[0].layers.background.box.style.visibility, "hidden");
+	turn(page, 1);
+	assert.deepEqual([page.parts[0].layers.background.box.style.visibility, only(page) === painting, page.asked.length], ["", true, 1]);
+	const late = run({ ...plain, quality: "full", pages: { 2: [] } }, sizes[0], files2);	// a photo that comes while the page is black
+	turn(late, 2);
+	late.Ambience.override("background", { show: photo });
+	late.work();
+	assert.equal(late.steps.size, 0);
+	turn(late, 1);
+	assert.ok(keyOf(late, 0, "background").startsWith(photo));
+});
+
+test("a layer that is off loads no files", () => {
+	const page = run({ ...plain, quality: "full", layers: ["border"], backgrounds: [{ show: photo }], overlays: [{ show: "own", items: [logo] }] }, sizes[0], files2);
+	assert.deepEqual(page.asked, []);
+});
+
+test("text gets the lighter colours on a photo, also on a mirror", () => {
+	const page = run({ ...plain, quality: "full", display: "mirror" }, sizes[0], files2), seen = [];
+	page.parts[0].setTextColours = function (hasBackground) { seen.push(hasBackground && Boolean(this.layers.background.wanted?.photo)); };
+	page.Ambience.override("background", { show: photo });
+	page.work();
+	assert.equal(seen.at(-1), true);
+	page.Ambience.override("background", null);
+	page.work();
+	assert.equal(seen.at(-1), false);
+});

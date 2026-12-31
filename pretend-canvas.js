@@ -38,6 +38,9 @@ const properties = {	// the value at the start, and what is allowed
 	lineJoin: ["miter", oneOf("miter", "round", "bevel")],
 	globalAlpha: [1, (value) => value >= 0 && value <= 1],
 	globalCompositeOperation: ["source-over", oneOf("source-over", "source-atop", "destination-over", "destination-out", "destination-in", "lighter", "multiply", "screen")],
+	font: ["10px sans-serif", (value) => (/^(\d+\.?\d*|\.\d+)px \S/).test(value) && parseFloat(value) > 0],
+	textAlign: ["start", oneOf("start", "end", "left", "right", "center")],
+	textBaseline: ["alphabetic", oneOf("top", "hanging", "middle", "alphabetic", "ideographic", "bottom")],
 	imageSmoothingQuality: ["low", oneOf("low", "medium", "high")]
 };
 
@@ -98,9 +101,20 @@ class Context {
 		this.painted++;
 	}
 
+	measureText (value) { return { width: String(value).length * parseFloat(this.font) / 2 }; }	// about right for letters
+	fillText (value, ...values) {
+		if (typeof value !== "string" || !value) fail(`fillText(${value})`);
+		numbers("fillText", values, 2);
+		this.painted++;
+	}
+
 	drawImage (image, ...values) {
 		numbers("drawImage", values, 2);
 		if (![2, 4, 8].includes(values.length)) fail(`drawImage() with ${values.length} numbers`);
+		if (image?.naturalWidth > 0 && image.naturalHeight > 0) {	// a picture from a file, which the test makes up
+			this.painted++;
+			return;
+		}
 		if (!image?.getContext) fail(`drawImage(${image})`);
 		if (!(image.width >= 1 && image.height >= 1)) fail(`drawImage() of a canvas without a size, ${image.width} x ${image.height}`);
 		if (!this.mayCopyNothing && !image.getContext("2d").painted) fail("drawImage() of a canvas on which nothing is drawn");

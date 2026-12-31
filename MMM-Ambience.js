@@ -1,4 +1,4 @@
-/* global LayerClock, BordersCalendar, BorderChooser, createBackground, createVisitor, createOverlay, createBorder, newCanvas, MM */
+/* global LayerClock, BordersCalendar, BorderChooser, createBackground, createVisitor, createOverlay, createBorder, newCanvas, OwnImages, drawPhoto, createOwnItems, MM */
 /* MMM-Ambience: a background, an overlay and a border that belong together, and follow the calendar.
 
    The module is in the config twice: at fullscreen_below for the background, and at fullscreen_above for the overlay and
@@ -7,7 +7,8 @@
 const Ambience = {
 	defaults: {
 		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter", "spring", "summer", "autumn" or "none"
-		overlays: [],	// your own overlays, such as { show: "confetti", from: "12-31", to: "01-01" }. The first line that fits is used
+		backgrounds: [],	// your own backgrounds, such as { show: "custom/summer.jpg", from: "07-01", to: "07-31" }. The first line that fits is used
+		overlays: [],	// your own overlays, such as { show: "confetti", from: "12-31", to: "01-01" } or { show: "own", items: ["custom/logo.svg"] }
 		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Not for Christmas
 		quality: "auto",	// "full", or "light" for a computer without graphics acceleration. "auto" finds out which one fits
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
@@ -82,11 +83,13 @@ const Ambience = {
 	// The light quality. Without graphics acceleration every see-through canvas over the whole screen costs a lot, so the
 	// border and the overlay share one there: the layer "front". The snow is slower, because that hides the lower speed
 	light: { maxFps: 15, snowflakes: 0.6, speed: 0.6, renderScale: 1 },
+	photoBrightness: 0.6,	// of your own photos, unless their line has another one. Text is hard to read on a bright photo
 	isLight: false,
 	parts: [],	// the one or two copies of the module on this page
 	settings: null,
 	clock: null,
 	chooser: null,
+	images: null,	// your own pictures
 	overrides: { background: null, overlay: null },	// set by a notification
 	page: null,	// the page that MMM-pages shows now, from 1. null: not known
 	timers: {},
@@ -101,10 +104,11 @@ const Ambience = {
 			Log.error(`[MMM-Ambience] Can't use ${name}: ${JSON.stringify(settings[name])}. Use ${hint}.`);
 			settings[name] = defaults[name];
 		};
+		check("backgrounds", Array.isArray, "a list, such as [{ show: \"custom/summer.jpg\", from: \"07-01\", to: \"07-31\" }]");
 		check("overlays", Array.isArray, "a list, such as [{ show: \"confetti\", from: \"12-31\", to: \"01-01\" }]");
-		settings.overlays = settings.overlays.filter((line, i) => {
-			const problem = this.overlayProblem(line);
-			if (problem) Log.error(`[MMM-Ambience] Skipped number ${i + 1} of overlays: ${problem}.`);
+		for (const name of ["backgrounds", "overlays"]) settings[name] = settings[name].filter((line, i) => {
+			const problem = name === "overlays" ? this.overlayProblem(line) : this.backgroundProblem(line);
+			if (problem) Log.error(`[MMM-Ambience] Skipped number ${i + 1} of ${name}: ${problem}.`);
 			return !problem;
 		});
 		check("pages", (value) => typeof value === "object" && value !== null && !Array.isArray(value), "pages with their layers, such as { 4: [\"border\"], 5: [] }");
@@ -113,7 +117,7 @@ const Ambience = {
 			if (problem) Log.error(`[MMM-Ambience] Skipped page ${page} of pages: ${problem}.`);
 			return !problem;
 		}));
-		const between = (low, high) => (value) => typeof value === "number" && value >= low && value <= high;
+		const between = (low, high) => (value) => this.isBetween(value, low, high);
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
 		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
 		check("quality", (value) => ["auto", "full", "light"].includes(value), "one of: auto, full, light");
@@ -129,15 +133,58 @@ const Ambience = {
 		return settings;
 	},
 
-	// What is wrong with this line of the setting "overlays"? Returns a text, or null when it is fine
+	// What is wrong with this line of the setting "backgrounds"? Returns a text, or null when it is fine
+	backgroundProblem (line) {
+		const isPhoto = OwnImages.isFile(line?.show), names = [...Object.keys(this.backgrounds), "none"];
+		if (isPhoto) {
+			const problem = OwnImages.problem(line.show);
+			if (problem) return problem;
+		} else if (!names.includes(line?.show)) return `show has to be your own file, such as "custom/photo.jpg", or one of: ${names.join(", ")}`;
+		const problem = this.lineProblem(line, ["show", "from", "to", "dark", "brightness", "fit"]);
+		if (problem) return problem;
+		if (line.brightness !== undefined && !this.isBetween(line.brightness, 0, 1)) return "brightness has to be a number from 0 to 1";
+		if (line.fit !== undefined && !isPhoto) return "fit is only for your own file";
+		if (line.fit !== undefined && !["cover", "contain"].includes(line.fit)) return "fit has to be \"cover\" or \"contain\"";
+		return null;
+	},
+
+	// The same for a line of the setting "overlays"
 	overlayProblem (line) {
-		const names = [...this.overlays, "none"], known = ["show", "amount", "from", "to", "dark"];
+		const names = [...this.overlays, "own", "none"];
 		if (!names.includes(line?.show)) return `show has to be one of: ${names.join(", ")}`;
+		const problem = this.lineProblem(line, ["show", "amount", "from", "to", "dark", "items", "count", "size", "move", "turn"]);
+		if (problem) return problem;
+		if (line.amount !== undefined && !this.isBetween(line.amount, 0, 5)) return "amount has to be a number from 0 to 5";
+		if (line.items === undefined) {
+			if (line.show === "own") return "\"own\" needs items, such as [\"custom/logo.svg\"]";
+			const early = ["count", "size", "move", "turn"].find((key) => line[key] !== undefined);
+			return early ? `${early} is only for items` : null;
+		}
+		if (line.show === "none") return "for only your own items, use show: \"own\"";
+		if (!Array.isArray(line.items) || !line.items.length || !line.items.every((item) => typeof item === "string" && item.trim())) return "items has to be a list of files and emojis, such as [\"custom/logo.svg\"]";
+		for (const item of line.items) {
+			if (OwnImages.isFile(item)) {
+				const wrong = OwnImages.problem(item);
+				if (wrong) return wrong;
+			} else if (item.length > 20) return `"${item}" is too long for an emoji`;	// a family or a flag can be 14 long
+		}
+		if (line.count !== undefined && !(Number.isInteger(line.count) && this.isBetween(line.count, 0, 200))) return "count has to be a whole number from 0 to 200";
+		if (line.size !== undefined && !this.isBetween(line.size, 8, 400)) return "size has to be a number from 8 to 400";
+		if (line.move !== undefined && !["fall", "rise"].includes(line.move)) return "move has to be \"fall\" or \"rise\"";
+		if (line.turn !== undefined && !["sway", "spin", "none"].includes(line.turn)) return "turn has to be \"sway\", \"spin\" or \"none\"";
+		return null;
+	},
+
+	isBetween (value, low, high) {
+		return typeof value === "number" && value >= low && value <= high;
+	},
+
+	// What both kinds of lines have: the dates, "dark", and no parts with another name
+	lineProblem (line, known) {
 		const strange = Object.keys(line).find((key) => !known.includes(key));
 		if (strange) return `unknown "${strange}", use ${known.join(", ")}`;
 		if ((line.from === undefined) !== (line.to === undefined)) return "from and to are needed together";
 		if (line.from !== undefined && [line.from, line.to].some((text) => BordersCalendar.parseDay(text, BordersCalendar.sampleYear) === null)) return "can't read from or to, use for example \"12-31\"";
-		if (line.amount !== undefined && !(typeof line.amount === "number" && line.amount >= 0 && line.amount <= 5)) return "amount has to be a number from 0 to 5";
 		if (line.dark !== undefined && typeof line.dark !== "boolean") return "dark has to be true or false";
 		return null;
 	},
@@ -173,6 +220,11 @@ const Ambience = {
 			units: typeof config === "undefined" ? "metric" : config.units,
 			onChange: () => this.refresh()
 		});
+		this.images = new OwnImages({
+			address: (file) => this.parts[0].file(file),
+			onChange: () => this.refresh(),
+			onError: (file) => Log.error(`[MMM-Ambience] Can't load "${file}", so it is left out. Is it in the module's folder, with exactly this name?`)
+		});
 		for (const position of Object.keys(this.places)) {
 			const count = this.parts.filter((part) => part.data.position === position).length;
 			if (count > 1) Log.error(`[MMM-Ambience] The module is in the config ${count} times at ${position}. Keep one.`);
@@ -194,11 +246,11 @@ const Ambience = {
 	},
 
 	// The line of the schedule for "background" or "overlay" that counts now. A message goes first, then
-	// the setting "overlays", and then the setting "scene"
+	// the setting "backgrounds" or "overlays", and then the setting "scene"
 	choose (layer) {
 		if (this.overrides[layer]) return this.overrides[layer];
 		const date = this.chooser.now();
-		const own = layer === "overlay" && this.settings.overlays.find((line) => BordersCalendar.fits(line, date) && (!line.dark || this.chooser.light() === "night"));
+		const own = this.settings[`${layer}s`].find((line) => BordersCalendar.fits(line, date) && (!line.dark || this.chooser.light() === "night") && !this.isBroken(line));
 		if (own) return own;
 		if (this.settings.scene !== "auto") return this.scenes[this.settings.scene][layer];
 		const seasons = this.chooser.seasons();
@@ -206,6 +258,23 @@ const Ambience = {
 			if (line.borders) return line.borders.some((border) => seasons.includes(border));
 			return BordersCalendar.fits(this.chooser.isSouth ? line.south : line, date);
 		}) ?? { show: "none" };
+	},
+
+	// The files that a line needs
+	filesOf (line) {
+		return [line.show, ...(line.items ?? [])].filter((name) => OwnImages.isFile(name));
+	},
+
+	// Is there nothing left to show, because the files can't be loaded? Then the next line counts
+	isBroken ({ show, items }) {
+		return show === "own" ? items.every((item) => this.images.hasFailed(item)) : this.images.hasFailed(show);
+	},
+
+	// The items of a line that go along with the overlay, without the files that can't be loaded
+	ownItems ({ items = [], count = 25, size, move, turn }) {
+		const names = items.filter((item) => !this.images.hasFailed(item));
+		if (!names.length) return null;
+		return { key: JSON.stringify([names, count, size, move, turn]), items: names.map((name) => OwnImages.isFile(name) ? this.images.get(name) : name), count, size, move, turn };
 	},
 
 	// The border for this moment. In front of a background that has a day, fireflies wait for the dusk
@@ -220,16 +289,26 @@ const Ambience = {
 	// Look at the calendar, and change the layers that have to change
 	refresh () {
 		if (!this.chooser) return;	// the chooser itself is still starting
-		const { show } = this.choose("background"), overlay = this.choose("overlay");
-		const background = this.parts.some((part) => part.layers.background) ? this.backgrounds[show] : null;
+		const line = this.choose("background"), overlay = this.choose("overlay"), { show } = line;
+		const isOn = (...names) => this.parts.some((part) => names.some((name) => part.layers[name]));
+		const files = { background: isOn("background") ? this.filesOf(line) : [], overlay: isOn("overlay", "front") ? this.filesOf(overlay) : [] };
+		this.images.need(Object.values(files).flat());
+		// A layer that still needs a file stays as it is. This function is called again when the file is there
+		const waiting = Object.keys(files).filter((name) => this.images.isLoading(files[name]));
+		if (this.isLight && waiting.includes("overlay")) waiting.push("front");
+		const isPhoto = OwnImages.isFile(show), own = this.ownItems(overlay);
+		const background = !isOn("background") ? null : isPhoto ? {} : this.backgrounds[show];
 		const border = this.chooseBorder(background);
 		const shown = this.settings.pages[this.page] ?? this.defaults.layers;	// on this page
 		// These two have their own sky. In front of a background the starry one is cut off at the skyline, and both lose their moon
-		const skyline = background && shown.includes("background") && { stars: background.skyline[this.settings.display], fireflies: 1 }[border.border] || null;
+		const skyline = background && shown.includes("background") && { stars: background.skyline?.[this.settings.display], fireflies: 1 }[border.border] || null;
 		const light = !background?.hasLight ? undefined : this.settings.light === "auto" ? this.chooser.light() : this.settings.light;
 		const wanted = {
-			background: background && { key: `${show}|${light}`, name: show, light },
-			overlay: overlay.show !== "none" && { key: `${overlay.show}|${overlay.amount}`, name: overlay.show, amount: overlay.amount ?? 1 },
+			background: background && {
+				key: [show, light, line.brightness, line.fit].join("|"), name: show, light, fit: line.fit,
+				photo: isPhoto ? this.images.get(show) : null, brightness: line.brightness ?? (isPhoto ? this.photoBrightness : 1)
+			},
+			overlay: overlay.show !== "none" && { key: [overlay.show, overlay.amount, own?.key].join("|"), name: overlay.show, amount: overlay.amount ?? 1, own },
 			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
 		if (this.isLight) {
@@ -237,7 +316,7 @@ const Ambience = {
 			wanted.front = (one || two) && { ...one, key: `${one && one.key}|${two && two.key}`, name: one ? one.name : "none", overlay: two };
 		}
 		const hasFront = shown.includes("border") || shown.includes("overlay");
-		for (const part of this.parts) part.changeLayers(wanted, hasFront ? [...shown, "front"] : shown);
+		for (const part of this.parts) part.changeLayers(wanted, hasFront ? [...shown, "front"] : shown, waiting);
 		this.sendVisitor();
 	},
 
@@ -303,7 +382,7 @@ Module.register("MMM-Ambience", {
 	defaults: {},	// see Ambience.defaults. Here they would hide which copy has a setting
 
 	getScripts () {
-		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "lake-draw.js", "seasons-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "layer-clock.js"].map((name) => this.file(name));
+		return ["borders-calendar.js", "border-chooser.js", "borders-draw.js", "lake-draw.js", "seasons-draw.js", "backgrounds-draw.js", "visitors-draw.js", "overlays-draw.js", "own-images.js", "layer-clock.js"].map((name) => this.file(name));
 	},
 
 	getStyles () {
@@ -352,13 +431,14 @@ Module.register("MMM-Ambience", {
 	},
 
 	// Not called show(): that is MagicMirror's own function, which MMM-pages uses at every page change
-	// shown: the layers for this page. The others stay as they are, but hidden
-	changeLayers (wanted, shown) {
+	// shown: the layers for this page. The others stay as they are, but hidden. waiting: the ones that need a file first
+	changeLayers (wanted, shown, waiting = []) {
 		for (const [name, layer] of Object.entries(this.layers)) {
 			if (!shown.includes(name)) {
 				this.hideLayer(name);
 				continue;
 			}
+			if (waiting.includes(name)) continue;
 			const next = wanted[name] || null, wasHidden = layer.isHidden;
 			layer.isHidden = false;
 			if (wasHidden && (next?.key ?? null) === layer.painted) {
@@ -434,7 +514,7 @@ Module.register("MMM-Ambience", {
 
 	// From one background to the next, without black in between
 	crossfade () {
-		const layer = this.layers.background, { fadeTime, backgroundBrightness } = Ambience.settings;
+		const layer = this.layers.background, { fadeTime } = Ambience.settings;
 		this.endVisit();
 		const old = [...layer.box.children];
 		layer.painted = layer.wanted.key;
@@ -445,10 +525,11 @@ Module.register("MMM-Ambience", {
 			this.clear("background");
 			return;
 		}
-		const { style } = layer.box.lastChild;
+		this.setTextColours(true);	// a photo can need other ones than the background before it
+		const { style } = layer.box.lastChild, { opacity } = style;
 		style.opacity = 0;
 		style.transition = `opacity ${fadeTime}ms`;
-		setTimeout(() => { style.opacity = backgroundBrightness; }, 50);
+		setTimeout(() => { style.opacity = opacity; }, 50);
 		setTimeout(() => { for (const canvas of old) canvas.remove(); }, fadeTime + 100);
 		if (!this.paused) Ambience.clock.add("background", ...layer.painter);
 	},
@@ -498,9 +579,9 @@ Module.register("MMM-Ambience", {
 		Ambience.clock.remove("visitor");
 	},
 
-	// MagicMirror's greys are made for black. On a coloured background they need to be lighter
+	// MagicMirror's greys are made for black. On a coloured background they need to be lighter, and always on a photo
 	setTextColours (hasBackground) {
-		document.body.classList.toggle("ambience-screen", hasBackground && Ambience.settings.display === "screen");
+		document.body.classList.toggle("ambience-screen", hasBackground && (Ambience.settings.display === "screen" || Boolean(this.layers.background.wanted?.photo)));
 	},
 
 	// The name of the border, only in the demo
@@ -531,29 +612,41 @@ Module.register("MMM-Ambience", {
 	},
 
 	// Each of the next three makes one layer, and returns its speed and the function that draws a picture
-	background ({ name, light }) {
+	background ({ name, light, photo, fit, brightness }) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("background", 1);
-		context.canvas.style.opacity = Ambience.settings.backgroundBrightness;
+		context.canvas.style.opacity = Ambience.settings.backgroundBrightness * brightness;
+		if (photo) {
+			drawPhoto(context, photo, width, height, fit);
+			return [1, () => {}];	// nothing moves
+		}
 		const painter = createBackground(name, context, width, height, { display: Ambience.settings.display, light, isCalm: Ambience.isLight });
 		return [painter.fps, painter.draw];
 	},
 
-	overlay ({ name, amount }) {
+	overlay (wanted) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("overlay", Ambience.settings.renderScale);
-		const painter = createOverlay(name, width, height, { count: Math.round(Ambience.settings.snowflakes * amount) });
+		const painter = this.overlayPainter(wanted);
 		return [painter.fps, (time) => {
 			context.clearRect(0, 0, width, height);
 			painter.draw(context, time);
 		}];
 	},
 
+	// An overlay with your own items behind it, or only those. part: how many, as a part of the full quality
+	overlayPainter ({ name, amount, own }, { part = 1, speed = 1 } = {}) {
+		const { width, height } = this.size, painters = [];
+		if (own) painters.push(createOwnItems(own.items, width, height, { ...own, count: Math.round(own.count * part), speed }));
+		if (name !== "own") painters.push(createOverlay(name, width, height, { count: Math.round(Ambience.settings.snowflakes * amount * part), speed }));
+		return { fps: Math.max(...painters.map(({ fps }) => fps)), draw: (context, time) => { for (const { draw } of painters) draw(context, time); } };
+	},
+
 	// The light quality: the border and the overlay together on one canvas
 	front ({ name, border, skyline, overlay }) {
 		const { width, height } = this.size, { chooser, settings, light } = Ambience;
 		const context = this.newLayerCanvas("front", light.renderScale);
-		const falling = overlay ? createOverlay(overlay.name, width, height, { count: Math.round(settings.snowflakes * overlay.amount * light.snowflakes), speed: light.speed }) : null;
+		const falling = overlay ? this.overlayPainter(overlay, { part: light.snowflakes, speed: light.speed }) : null;
 		if (!border) return [falling.fps, (time) => { context.clearRect(0, 0, width, height); falling.draw(context, time); }];
 		// The part of the border that stands still is not on the page, but copied from here
 		const still = newCanvas(width, height).getContext("2d"), painter = createBorder(name, still, width, height, chooser.options(border));

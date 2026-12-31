@@ -26,7 +26,11 @@
 	#buttons { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; }
 	#buttons > span { padding-top: 4px; text-align: right; }
 	#buttons > div { display: flex; flex-wrap: wrap; gap: 6px; }
-	button, select { font: inherit; color: #ddd; background: #222; border: 1px solid #777; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+	button, select, #panel input { font: inherit; color: #ddd; background: #222; border: 1px solid #777; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+	#panel input[type="text"] { width: 130px; cursor: text; }
+	.pick { position: relative; }
+	.pick input { position: absolute; inset: 0; opacity: 0; width: 100%; padding: 0; }
+	.pick:focus-within button { outline: 2px solid #ddd; }
 	#status { margin-top: 10px; }
 	body.clean #panel { display: none; }
 	/* A phone, or a window as narrow as a mirror */
@@ -84,7 +88,7 @@
 	const { only, ...own } = all ?? settings;
 	if (!all) {
 		if (own.daily) own.daily = { during: own.daily };
-		if (own.overlays) own.overlays = own.overlays.split(",").map((show) => ({ show }));
+		for (const key of ["backgrounds", "overlays"]) if (own[key]) own[key] = own[key].split(",").map((show) => ({ show }));
 		for (const key of ["holidays", "trainDays"]) if (own[key]) own[key] = own[key].split(",");
 		own.lat ??= 51.48;
 		own.lon ??= 0;
@@ -101,9 +105,11 @@
 <script src="backgrounds-draw.js"></script>
 <script src="visitors-draw.js"></script>
 <script src="overlays-draw.js"></script>
+<script src="own-images.js"></script>
 <script src="layer-clock.js"></script>
 <script src="MMM-Ambience.js"></script>
 <script>
+	const picked = new Map();	// files that were chosen here: the name for the module => where the browser has it. They stay in this browser
 	for (const place of ["below", "above"]) {
 		if (only && only !== place) continue;
 		const base = {	// in MagicMirror these belong to every module, and MMM-pages calls them
@@ -111,7 +117,7 @@
 			show () { this.wrapper.parentNode.style.opacity = 1; this.resume(); }
 		};
 		const copy = Object.assign(Object.create(Object.assign(base, Module.definition)), {
-			name: "MMM-Ambience", data: { position: `fullscreen_${place}` }, file: (name) => name,
+			name: "MMM-Ambience", data: { position: `fullscreen_${place}` }, file: (name) => picked.get(decodeURIComponent(name)) ?? name,
 			config: copies.length ? {} : own		// the settings are in one of the two, as in the README
 		});
 		copy.start();
@@ -128,7 +134,9 @@
 	const panel = document.getElementById("buttons");
 	let demo = null, sleigh = null;
 	// Everything that is clicked ends the demo, and a sleigh that is still waiting
+	let seen = 0;	// the errors before the last click
 	const click = (action) => () => {
+		seen = errors.length;
 		clearInterval(demo);
 		clearTimeout(sleigh);
 		demo = null;
@@ -184,6 +192,49 @@
 		demo = setInterval(next, 10000);
 	};
 
+	// Your own pictures: a button that opens a file chooser
+	const chooseFiles = (text, isMultiple, use) => {
+		const box = document.createElement("span"), input = document.createElement("input");
+		box.className = "pick";
+		Object.assign(input, { type: "file", accept: "image/*", multiple: isMultiple, onchange: () => {
+			const names = [...input.files].map((file) => {
+				const name = `custom/${picked.size + 1}/${file.name}`;	// two files can have the same name
+				picked.set(name, URL.createObjectURL(file));
+				return name;
+			});
+			input.value = "";	// or the same file couldn't be chosen again
+			if (names.length) click(() => use(names))();
+		} });
+		input.setAttribute("aria-label", text);
+		box.append(Object.assign(document.createElement("button"), { type: "button", textContent: text, tabIndex: -1 }), input);
+		return box;
+	};
+	const list = (name, ...values) => {
+		const select = document.createElement("select");
+		select.setAttribute("aria-label", name);
+		select.append(...values.map((value) => new Option(value)));
+		return select;
+	};
+	// Use a line, as in the settings
+	const useLine = (layer, line) => {
+		const problem = layer === "overlay" ? Ambience.overlayProblem(line) : Ambience.backgroundProblem(line);
+		if (problem) Log.error(problem);
+		else Ambience.override(layer, line);
+	};
+	let photo = null, pictures = [];
+	const fit = list("Fit", "cover", "contain"), move = list("Move", "fall", "rise"), turn = list("Turn", "sway", "spin", "none"), along = list("Along with", "own", ...Ambience.overlays);
+	along.options[0].textContent = "only these";
+	along.options[0].value = "own";
+	const emojis = Object.assign(document.createElement("input"), { type: "text", value: "🎈 🎂" });
+	emojis.setAttribute("aria-label", "Emojis, with spaces between them");
+	const showPhoto = () => { if (photo) useLine("background", { show: photo, fit: fit.value }); };
+	const showItems = () => {
+		const items = [...pictures, ...emojis.value.split(/\s+/).filter(Boolean)];
+		if (items.length) useLine("overlay", { show: along.value, items, move: move.value, turn: turn.value });
+	};
+	fit.onchange = click(showPhoto);
+	for (const field of [emojis, move, turn, along]) field.onchange = click(showItems);
+
 	const borders = document.createElement("select");
 	borders.setAttribute("aria-label", "Border");
 	const choices = [["of the scene", showBorder], ["all in turn", () => send("SEASONAL_BORDER_DEMO", { seconds: 10 })]];
@@ -205,6 +256,8 @@
 	addRow("Scene", ...Object.keys(Ambience.scenes).map((name) => button(name, () => showScene(name))), button("sleigh", callSleigh));
 	addRow("Light", ...["auto", "day", "dusk", "night"].map((light) => button(light, () => setLight(light))));
 	addRow("Overlay", ...[...Ambience.overlays, "none"].map((name) => button(name, () => showOverlay(name))));
+	addRow("Your photo", chooseFiles("choose a photo", false, ([name]) => { photo = name; showPhoto(); }), fit);
+	addRow("Your items", emojis, chooseFiles("add pictures", true, (names) => { pictures.push(...names); showItems(); }), button("show", showItems), button("no pictures", () => { pictures = []; showItems(); }), along, move, turn);
 	addRow("Border", borders);
 	addRow("For", button("a display", () => setDisplay("screen")), button("a mirror", () => setDisplay("mirror")));
 	const hide = document.createElement("button");
@@ -220,7 +273,8 @@
 		const now = Ambience.chooser.now(), background = Ambience.choose("background").show, { border, country } = Ambience.chooser.wanted();
 		document.getElementById("date").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 		document.getElementById("time").textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-		document.getElementById("status").textContent = `Now: background ${background}, overlay ${Ambience.choose("overlay").show}, border ${country ? `${border} ${country}` : border}`;
+		const error = errors.length > seen ? ` ${errors.at(-1)}` : "";
+		document.getElementById("status").textContent = `Now: background ${OwnImages.isFile(background) ? "your photo" : background}, overlay ${Ambience.choose("overlay").show}, border ${country ? `${border} ${country}` : border}.${error}`;
 	};
 	update();
 	setInterval(update, 250);
