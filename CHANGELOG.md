@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-31)
 
 - New setting `pages`, for MMM-pages: choose the layers for a page, such as only the border, or nothing for a black page:
   `pages: { 4: ["border"], 5: [] }`. Without it nothing changes
 - The README has an overview of all special days, backgrounds, borders and overlays
+- For developers: `minimatch`, a package of ESLint, is updated for GHSA-p9q2-3w37-w9wr. A mirror doesn't use it
 
 ## 0.8.0 (2026-12-30)
 
