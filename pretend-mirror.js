@@ -25,8 +25,8 @@ function run (config, [width, height]) {
 		window: { innerWidth: width, innerHeight: height, addEventListener () {} },
 		setInterval () {},
 		clearInterval () {},
-		clearTimeout () {},
-		setTimeout: (job) => waiting.push(job)
+		clearTimeout: (job) => { if (waiting.includes(job)) waiting.splice(waiting.indexOf(job), 1); },
+		setTimeout: (job) => { waiting.push(job); return job; }
 	});
 	const parts = ["fullscreen_below", "fullscreen_above"].map((position) => Object.assign(Object.create(definition), { data: { position }, config }));
 	const work = (times = [0, 0.5, 5]) => {

@@ -13,8 +13,9 @@ const north = { lat: 51.48, lon: 0 }, south = { lat: -33.9, lon: 18.4 };
 const longestTimer = 2 ** 31 - 1;	// ms, almost 25 days. The browser can't hold more, and then calls the function at once
 
 /* Start the module on a pretend page, where time only passes with wait(). Every call has its own copy of everything.
-   hasChip: what the pretend browser says about graphics acceleration. positions: where the module is in the config */
-function start (config = {}, { hasChip = true, positions = ["fullscreen_below", "fullscreen_above"] } = {}) {
+   hasChip: what the pretend browser says about graphics acceleration. positions: where the module is in the config.
+   early: messages that come before MagicMirror says that everything is on the page */
+function start (config = {}, { hasChip = true, positions = ["fullscreen_below", "fullscreen_above"], early = [] } = {}) {
 	const log = { info: [], warn: [], error: [] }, timers = new Map(), visits = [], asked = [], clocks = [];
 	let definition, time = 0, id = 0;
 	const element = () => ({
@@ -44,7 +45,7 @@ function start (config = {}, { hasChip = true, positions = ["fullscreen_below", 
 		const part = Object.assign(Object.create(definition), {
 			data: { position },
 			config: i === 0 ? config : {},
-			changeLayers (wanted) { this.wanted = plain(wanted); },	// remember it, instead of drawing it
+			changeLayers (wanted, shown) { Object.assign(this, { wanted: plain(wanted), shown: plain(shown), changes: (this.changes ?? 0) + 1 }); },	// remember it, instead of drawing it
 			startVisit (name) { return position === "fullscreen_below" && Boolean(visits.push(name)); }
 		});
 		part.start();
@@ -52,6 +53,7 @@ function start (config = {}, { hasChip = true, positions = ["fullscreen_below", 
 		return part;
 	});
 	const send = (notification, payload) => { for (const part of parts) part.notificationReceived(notification, payload); };
+	for (const message of early) send(...message);
 	send("DOM_OBJECTS_CREATED");
 	return {
 		Ambience, parts, log, timers, visits, asked, clocks, send,
@@ -399,6 +401,70 @@ test("the sleigh comes on 24 and 25 December only, every visitorMinutes", () => 
 		page.Ambience.refresh();
 	}
 	assert.deepEqual(page.visits, ["sleigh", "sleigh", "sleigh", "sleigh"]);	// at 0, 4, 8 and 12 minutes
+});
+
+test("pages choose their own layers, and the others show everything", () => {
+	const page = start({ ...north, testDate: "2027-12-20", pages: { 2: ["border"], 3: [], 4: ["overlay", "background"] } });
+	const all = ["background", "overlay", "border", "front"], shown = () => page.parts[1].shown;
+	assert.deepEqual(shown(), all);	// no page is known yet
+	for (const [index, expected] of [[0, all], [1, ["border", "front"]], [2, []], [3, ["overlay", "background", "front"]], [4, all], [1, ["border", "front"]]]) {
+		page.send("NEW_PAGE", index);
+		assert.deepEqual(shown(), expected, `page ${index + 1}`);
+		assert.deepEqual(page.parts[0].shown, expected);
+		assert.equal(page.now().split(" ").slice(0, 2).join(" "), "hills snow");	// what belongs to the day doesn't change
+	}
+	assert.deepEqual([page.log.warn, page.log.error], [[], []]);
+});
+
+test("the first page can come before the module has started", () => {
+	const config = { ...north, pages: { 1: ["border"] } };
+	assert.deepEqual(start(config, { early: [["NEW_PAGE", 0]] }).parts[1].shown, ["border", "front"]);
+	assert.deepEqual(start(config).parts[1].shown.length, 4);
+});
+
+test("a wrong or repeated page number changes nothing, and neither does any page without the setting", () => {
+	const page = start({ ...north, pages: { 2: [] } });
+	page.send("NEW_PAGE", 1);
+	const before = page.parts[0].changes;
+	for (const wrong of [1, -1, 0.5, "0", null, undefined, NaN, {}]) page.send("NEW_PAGE", wrong);
+	assert.equal(page.parts[0].changes, before);
+	assert.deepEqual(page.parts[0].shown, []);
+	const without = start(north);
+	for (const index of [0, 1, 2]) without.send("NEW_PAGE", index);
+	assert.equal(without.parts[0].changes, 1);
+});
+
+test("a wrong page in the setting is skipped and reported, and the others still count", () => {
+	for (const [name, layers] of [["0", []], ["-1", []], ["1.5", []], ["first", []], ["01", []], ["1", "border"], ["1", null], ["1", ["borders"]], ["1", { border: true }]]) {
+		const page = start({ ...north, pages: { [name]: layers, 2: ["border"] } }, { early: [["NEW_PAGE", 0]] });
+		assert.equal(page.log.error.length, 1, `${name}: ${JSON.stringify(layers)}`);
+		assert.ok(page.log.error[0].includes(`page ${name} of pages`));
+		assert.equal(page.parts[0].shown.length, 4);
+		page.send("NEW_PAGE", 1);
+		assert.deepEqual(page.parts[0].shown, ["border", "front"]);
+	}
+	for (const pages of [[["border"]], "border", null, 3]) {
+		const page = start({ ...north, pages }, { early: [["NEW_PAGE", 0]] });
+		assert.equal(page.log.error.length, 1, JSON.stringify(pages));
+		assert.equal(page.parts[0].shown.length, 4);
+	}
+});
+
+test("the starry border has its whole sky on a page without a background", () => {
+	const page = start({ ...north, border: "stars", testDate: "2027-07-10T23:30", pages: { 2: ["border"] } });
+	assert.ok(page.parts[1].wanted.border.skyline > 0);
+	page.send("NEW_PAGE", 1);
+	assert.equal(page.parts[1].wanted.border.skyline, null);
+});
+
+test("the light quality leaves the border or the overlay of its one layer out, by page", () => {
+	const page = start({ ...north, quality: "light", testDate: "2027-12-20", pages: { 1: ["border"], 2: ["overlay"], 3: ["background"] } }), front = () => page.parts[1].wanted.front;
+	page.send("NEW_PAGE", 0);
+	assert.ok(front().name !== "none" && !front().overlay);
+	page.send("NEW_PAGE", 1);
+	assert.ok(front().name === "none" && front().overlay.name === "snow");
+	page.send("NEW_PAGE", 2);
+	assert.deepEqual(page.parts[1].shown, ["background"]);
 });
 
 test("a wrong place in the config is reported", () => {

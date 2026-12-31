@@ -30,7 +30,7 @@ test("the module accepts the values in the schema, and refuses others", () => {
 		Ambience.readSettings();
 		return errors.length === 0;
 	};
-	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => name !== "overlays");	// after it come the settings of the border
+	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => !["overlays", "pages"].includes(name));	// after it come the settings of the border
 	for (const name of own) {
 		const { enum: values, minimum, maximum, items } = properties[name];
 		for (const value of values ?? (items ? items.enum.map((item) => [item]) : [minimum, maximum])) assert.ok(isAccepted(name, value), `${name}: ${value}`);
@@ -51,6 +51,15 @@ test("the module accepts the overlays in the schema, and refuses others", () => 
 	for (const wrong of [amount.minimum - 0.01, amount.maximum + 0.01]) assert.ok(problem({ show: "snow", amount: wrong }));
 	assert.ok(problem({ show: "snow", other: 1 }).includes(Object.keys(line).join(", ")));	// it names all of them
 	for (const [name, other] of Object.entries(definitions.overlay.dependencies)) assert.ok(problem({ show: "snow", [name]: "12-31" }) && other.length === 1);
+});
+
+test("the module accepts the pages in the schema, and refuses others", () => {
+	const { patternProperties, additionalProperties } = properties.pages, [[pattern, { items }]] = Object.entries(patternProperties);
+	assert.equal(additionalProperties, false);
+	assert.deepEqual(items.enum, plain(Ambience.defaults.layers));
+	for (const page of ["1", "12", "0", "-1", "01", "1.5", "first", ""]) assert.equal(new RegExp(pattern).test(page), Ambience.pageProblem(page, items.enum) === null, page);
+	assert.equal(Ambience.pageProblem("1", []), null);
+	assert.ok(Ambience.pageProblem("1", ["wrong"]));
 });
 
 test("the same calendars, borders, countries and moving days", () => {

@@ -107,7 +107,7 @@ one of the two. Then restart MagicMirror.
 
 Other modules that draw a border, snow or a background can clash with this one, such as MMM-SeasonalBorders and MMM-OverlayEffects.
 Set `disabled: true` on them, or leave that part out here with [`layers`](#settings).
-With a module that switches pages, show both entries on every page.
+With a module that switches pages, show both entries on every page. With MMM-pages you can still have [less on some pages](#a-black-page-or-only-the-border).
 
 On a Raspberry Pi it looks best with [graphics acceleration](#on-a-raspberry-pi-turn-on-graphics-acceleration) turned on.
 
@@ -147,6 +147,7 @@ Then restart MagicMirror.
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
 | `quality` | `"auto"` | `"full"`, or `"light"` for a computer without graphics acceleration. `"auto"` finds out which one fits, see [below](#on-a-raspberry-pi-turn-on-graphics-acceleration) |
 | `layers` | `["background", "overlay", "border"]` | Leave one out to turn it off |
+| `pages` | `{}` | With MMM-pages: [a black page, or only the border](#a-black-page-or-only-the-border) |
 | `backgroundBrightness` | `1` | 0 to 1 |
 | `borderBrightness` | `1` | 0 to 1 |
 | `snowflakes` | `100` | Fewer is lighter. It also sets how much there is of the other overlays |
@@ -157,6 +158,25 @@ Then restart MagicMirror.
 | `speedMeter` | `false` | Shows at the top which quality is used, how many pictures a second each layer gets, and how many it wants |
 
 `config.schema.json` describes all settings for editors and other programs. MagicMirror itself doesn't need it.
+
+### A black page, or only the border
+
+If you use [MMM-pages](https://github.com/edward-shen/MMM-pages), `pages` chooses what to show on which page:
+
+```js
+pages: {
+	4: ["border"],	// page 4: only the border, on black
+	5: []	// page 5: black
+}
+```
+
+- The first page is 1. A page that isn't in the list shows everything.
+- Choose from `"background"`, `"overlay"` and `"border"`. What you left out with `layers` stays off on every page.
+- Keep both entries of the module on every page, for example with `classes: "fixed_page"` and `fixed: ["fixed_page"]` in MMM-pages.
+- What is hidden doesn't move either, which is less work for the computer.
+- In the [light quality](#on-a-raspberry-pi-turn-on-graphics-acceleration) the border and the overlay are one picture. If a page shows only one of them, both
+  fade out and in at the page change, and frost, blossom and cobwebs start to grow again.
+- It doesn't work for the hidden pages of MMM-pages, because those have a name and no number.
 
 ### Your own overlays
 

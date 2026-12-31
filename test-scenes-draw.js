@@ -125,3 +125,86 @@ test("the module draws in every size, with less of everything, and after hiding 
 	assert.equal(run({ quality: "full", layers: [] }, sizes[0]).steps.size, 0);
 	for (const quality of ["full", "light"]) assert.ok(run({ quality, demo: 10 }, sizes[0]).label().startsWith("1/"), "the demo has no label");
 });
+
+// The settings of the next tests: snow, a starry night and a border, with nothing on page 2 and only the border on page 3
+const paged = { testDate: "2027-12-20T23:00", scene: "winter", border: "clover", pages: { 2: [], 3: ["border"] } };
+const canvasesOf = ({ parts }) => parts.flatMap((part) => Object.values(part.layers).flatMap(({ box }) => [...box.children]));
+const turn = (page, number) => {
+	page.send("NEW_PAGE", number - 1);
+	page.work();
+};
+
+test("a page without a layer hides it and lets it rest, and the next one has the same painting back", () => {
+	const page = run({ ...paged, quality: "full", borderBrightness: 0.5 }, sizes[0]), all = ["background", "border", "overlay"], painting = canvasesOf(page);
+	const seen = () => [...page.steps.keys()].sort();
+	const looks = () => Object.fromEntries(page.parts.flatMap((part) => Object.entries(part.layers).map(([name, { box }]) => [name, box.style.visibility === "hidden" ? 0 : box.style.opacity])));
+	for (const [number, expected] of [[1, all], [2, []], [1, all], [3, ["border"]], [2, []], [3, ["border"]], [1, all]]) {
+		turn(page, number);
+		assert.deepEqual(seen(), expected, `page ${number}`);
+		assert.deepEqual(looks(), { background: expected.includes("background") ? 1 : 0, border: expected.includes("border") ? 0.5 : 0, overlay: expected.includes("overlay") ? 1 : 0 });
+	}
+	const now = canvasesOf(page);
+	assert.equal(now.length, painting.length);
+	assert.ok(now.every((canvas, i) => canvas === painting[i]), "something was painted again");
+});
+
+test("a page that comes back before its layers are gone keeps them", () => {
+	for (const quality of ["full", "light"]) {
+		const page = run({ ...paged, quality }, sizes[0]), before = [...page.steps.keys()].sort();
+		page.send("NEW_PAGE", 1);
+		page.send("NEW_PAGE", 0);
+		page.work();
+		assert.deepEqual([...page.steps.keys()].sort(), before);
+	}
+});
+
+test("what changes behind a hidden page is painted when its page comes", () => {
+	const page = run({ ...paged, quality: "full" }, sizes[0]);
+	turn(page, 2);
+	const before = canvasesOf(page);
+	page.send("AMBIENCE_SCENE_SET", { scene: "autumn" });
+	page.send("SEASONAL_BORDER_SET", { border: "none" });
+	page.work();
+	assert.deepEqual([page.steps.size, canvasesOf(page).length], [0, before.length]);
+	turn(page, 1);
+	assert.deepEqual([...page.steps.keys()].sort(), ["background", "overlay"]);
+	assert.ok(canvasesOf(page).every((canvas) => !before.includes(canvas)));
+});
+
+test("a hidden page stays hidden after a new size, and after MagicMirror hides and shows the module", () => {
+	for (const quality of ["full", "light"]) {
+		const page = run({ ...paged, quality }, sizes[0]), before = [...page.steps.keys()].sort();
+		turn(page, 2);
+		for (const part of page.parts) part.suspend();
+		for (const part of page.parts) part.resume();
+		for (const part of page.parts) part.rebuild();
+		page.work();
+		assert.equal(page.steps.size, 0);
+		assert.equal(page.parts[0].startVisit("sleigh"), false);
+		turn(page, 1);
+		assert.deepEqual([...page.steps.keys()].sort(), before);
+	}
+});
+
+test("the light quality changes its one layer by page", () => {
+	const page = run({ ...paged, quality: "light" }, sizes[0]);
+	const pieces = () => {
+		const [canvas] = page.parts[1].layers.front.box.children, context = canvas.getContext("2d"), before = context.painted;
+		page.steps.get("front").draw(1);
+		return context.painted - before;
+	};
+	const both = pieces();
+	turn(page, 3);
+	assert.deepEqual([...page.steps.keys()], ["front"]);
+	assert.ok(pieces() < both, "it still snows");
+	turn(page, 1);
+	assert.equal(pieces(), both);
+});
+
+test("every border can be drawn on a page without a background, and with it again", () => {
+	for (const border of borders) {
+		const page = run({ ...paged, quality: "full", border }, sizes[2]);
+		for (const number of [3, 1, 2, 3]) turn(page, number);
+		assert.deepEqual([...page.steps.keys()], ["border"], border);
+	}
+});

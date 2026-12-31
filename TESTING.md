@@ -34,4 +34,5 @@ These run on a pretend page. The memory of the browser on a Raspberry Pi is not 
 - **Flashing:** the guideline is at most three flashes a second (WCAG 2.3.1). For the fireworks overlay a test counts the
   bursts, but not the sparks that twinkle at the end. The border with fireworks and the twinkling lights are not measured.
   If someone who sees the mirror is sensitive to flashing light, leave them out.
+- **`pages`:** the tests only send the message of MMM-pages. Together with that module it was tried by hand, on one mirror.
 - **`display: "mirror"`:** never seen on a real mirror, only on a display and in the preview.

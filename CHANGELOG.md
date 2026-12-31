@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- The README has an overview of all special days, backgrounds, borders and overlays. Nothing changes on the mirror
+- New setting `pages`, for MMM-pages: choose the layers for a page, such as only the border, or nothing for a black page:
+  `pages: { 4: ["border"], 5: [] }`. Without it nothing changes
+- The README has an overview of all special days, backgrounds, borders and overlays
 
 ## 0.8.0 (2026-12-30)
 

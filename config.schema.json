@@ -37,6 +37,15 @@
       "items": { "enum": ["background", "overlay", "border"] },
       "default": ["background", "overlay", "border"]
     },
+    "pages": {
+      "description": "The layers on some pages of MMM-pages, by number. The first page is 1. [] is a black page. Other pages show everything.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-9]\\d*$": { "type": "array", "items": { "enum": ["background", "overlay", "border"] } }
+      },
+      "default": {}
+    },
     "backgroundBrightness": {
       "type": "number",
       "minimum": 0,

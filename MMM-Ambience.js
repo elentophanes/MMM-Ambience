@@ -12,6 +12,7 @@ const Ambience = {
 		quality: "auto",	// "full", or "light" for a computer without graphics acceleration. "auto" finds out which one fits
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
 		layers: ["background", "overlay", "border"],	// leave one out to turn it off
+		pages: {},	// the layers on some pages of MMM-pages: { 4: ["border"], 5: [] }. The first page is 1. Other pages show everything
 		backgroundBrightness: 1,	// 0 to 1
 		borderBrightness: 1,	// 0 to 1
 		snowflakes: 100,	// also sets how much there is of the other overlays
@@ -87,6 +88,7 @@ const Ambience = {
 	clock: null,
 	chooser: null,
 	overrides: { background: null, overlay: null },	// set by a notification
+	page: null,	// the page that MMM-pages shows now, from 1. null: not known
 	timers: {},
 	lastVisit: null,
 
@@ -105,6 +107,12 @@ const Ambience = {
 			if (problem) Log.error(`[MMM-Ambience] Skipped number ${i + 1} of overlays: ${problem}.`);
 			return !problem;
 		});
+		check("pages", (value) => typeof value === "object" && value !== null && !Array.isArray(value), "pages with their layers, such as { 4: [\"border\"], 5: [] }");
+		settings.pages = Object.fromEntries(Object.entries(settings.pages).filter(([page, layers]) => {
+			const problem = this.pageProblem(page, layers);
+			if (problem) Log.error(`[MMM-Ambience] Skipped page ${page} of pages: ${problem}.`);
+			return !problem;
+		}));
 		const between = (low, high) => (value) => typeof value === "number" && value >= low && value <= high;
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
 		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
@@ -131,6 +139,14 @@ const Ambience = {
 		if (line.from !== undefined && [line.from, line.to].some((text) => BordersCalendar.parseDay(text, BordersCalendar.sampleYear) === null)) return "can't read from or to, use for example \"12-31\"";
 		if (line.amount !== undefined && !(typeof line.amount === "number" && line.amount >= 0 && line.amount <= 5)) return "amount has to be a number from 0 to 5";
 		if (line.dark !== undefined && typeof line.dark !== "boolean") return "dark has to be true or false";
+		return null;
+	},
+
+	// What is wrong with this page of the setting "pages"? Returns a text, or null when it is fine
+	pageProblem (page, layers) {
+		if (!(/^[1-9]\d*$/).test(page)) return "a page is a number, and the first one is 1";
+		const names = this.defaults.layers;
+		if (!Array.isArray(layers) || !layers.every((layer) => names.includes(layer))) return `it needs a list of: ${names.join(", ")}. Or [] for a black page`;
 		return null;
 	},
 
@@ -207,8 +223,9 @@ const Ambience = {
 		const { show } = this.choose("background"), overlay = this.choose("overlay");
 		const background = this.parts.some((part) => part.layers.background) ? this.backgrounds[show] : null;
 		const border = this.chooseBorder(background);
+		const shown = this.settings.pages[this.page] ?? this.defaults.layers;	// on this page
 		// These two have their own sky. In front of a background the starry one is cut off at the skyline, and both lose their moon
-		const skyline = background && { stars: background.skyline[this.settings.display], fireflies: 1 }[border.border] || null;
+		const skyline = background && shown.includes("background") && { stars: background.skyline[this.settings.display], fireflies: 1 }[border.border] || null;
 		const light = !background?.hasLight ? undefined : this.settings.light === "auto" ? this.chooser.light() : this.settings.light;
 		const wanted = {
 			background: background && { key: `${show}|${light}`, name: show, light },
@@ -216,10 +233,11 @@ const Ambience = {
 			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
 		if (this.isLight) {
-			const { border: one, overlay: two } = Object.fromEntries(["border", "overlay"].map((name) => [name, this.settings.layers.includes(name) && wanted[name]]));
+			const { border: one, overlay: two } = Object.fromEntries(["border", "overlay"].map((name) => [name, this.settings.layers.includes(name) && shown.includes(name) && wanted[name]]));
 			wanted.front = (one || two) && { ...one, key: `${one && one.key}|${two && two.key}`, name: one ? one.name : "none", overlay: two };
 		}
-		for (const part of this.parts) part.changeLayers(wanted);
+		const hasFront = shown.includes("border") || shown.includes("overlay");
+		for (const part of this.parts) part.changeLayers(wanted, hasFront ? [...shown, "front"] : shown);
 		this.sendVisitor();
 	},
 
@@ -230,6 +248,13 @@ const Ambience = {
 		// 5 seconds of slack, because the timer isn't exact
 		if (this.lastVisit !== null && performance.now() - this.lastVisit < visitorMinutes * 60000 - 5000) return;
 		if (this.parts.some((part) => part.startVisit(visitor.name))) this.lastVisit = performance.now();
+	},
+
+	// MMM-pages counts from 0. Its first message can come before this module has started, so then it is only remembered
+	turnTo (index) {
+		if (!Number.isInteger(index) || index < 0 || this.page === index + 1) return;
+		this.page = index + 1;
+		if (this.settings && Object.keys(this.settings.pages).length) this.refresh();
 	},
 
 	// Every message reaches both copies. Only the first one passes it on
@@ -286,7 +311,7 @@ Module.register("MMM-Ambience", {
 	},
 
 	start () {
-		this.layers = {};	// for each layer: { box, wanted, painter, timer }
+		this.layers = {};	// for each layer: { box, wanted, painted, painter, timer, isHidden }. painted: the key of what was painted last
 		this.paused = false;
 		this.visitor = null;	// the canvas of a visitor, while it is on the screen
 		if (!Object.hasOwn(Ambience.places, this.data.position)) {
@@ -308,6 +333,7 @@ Module.register("MMM-Ambience", {
 	notificationReceived (notification, payload) {
 		if (!Ambience.parts.includes(this)) return;
 		if (notification === "DOM_OBJECTS_CREATED") Ambience.begin();
+		else if (notification === "NEW_PAGE") Ambience.turnTo(payload);
 		else if (Ambience.settings && Ambience.parts[0] === this) Ambience.receive(notification, payload);
 	},
 
@@ -321,36 +347,77 @@ Module.register("MMM-Ambience", {
 			box.className = "ambience-layer";
 			box.style.transition = `opacity ${fadeTime}ms`;
 			this.wrapper.append(box);
-			this.layers[name] = { box, wanted: null, painter: null, timer: null };
+			this.layers[name] = { box, wanted: null, painted: null, painter: null, timer: null, isHidden: false };
 		}
 	},
 
 	// Not called show(): that is MagicMirror's own function, which MMM-pages uses at every page change
-	changeLayers (wanted) {
+	// shown: the layers for this page. The others stay as they are, but hidden
+	changeLayers (wanted, shown) {
 		for (const [name, layer] of Object.entries(this.layers)) {
-			const next = wanted[name] || null;
-			if (next?.key === layer.wanted?.key) {
+			if (!shown.includes(name)) {
+				this.hideLayer(name);
+				continue;
+			}
+			const next = wanted[name] || null, wasHidden = layer.isHidden;
+			layer.isHidden = false;
+			if (wasHidden && (next?.key ?? null) === layer.painted) {
+				clearTimeout(layer.timer);
+				layer.wanted = next;
+				this.reveal(name);
+				this.showLabel(name);
+				continue;
+			}
+			if (!wasHidden && next?.key === layer.wanted?.key) {
 				layer.wanted = next;
 				this.showLabel(name);	// the demo may have started or stopped on this same border
 				continue;
 			}
-			const wasEmpty = !layer.wanted;
+			const wasEmpty = wasHidden ? layer.box.style.visibility === "hidden" : !layer.wanted;
+			const isNew = next?.name !== layer.wanted?.name;	// and not the same border for another page
 			layer.wanted = next;
 			if (name === "background" && next && layer.painter && layer.box.style.opacity === "1") {
 				this.crossfade();
 				continue;
 			}
-			if (name === "border" || name === "front") Log.info(`[MMM-Ambience] Border: ${next?.name ?? "none"}`);
+			if (isNew && (name === "border" || name === "front")) Log.info(`[MMM-Ambience] Border: ${next?.name ?? "none"}`);
 			layer.box.style.opacity = 0;
 			clearTimeout(layer.timer);
 			layer.timer = setTimeout(() => this.build(name), wasEmpty ? 50 : Ambience.settings.fadeTime);
 		}
 	},
 
+	// Hide a layer on this page. What is painted stays, so it is back at once, and frost doesn't have to grow again
+	hideLayer (name) {
+		const layer = this.layers[name];
+		if (layer.isHidden) return;
+		layer.isHidden = true;
+		layer.box.style.opacity = 0;
+		clearTimeout(layer.timer);
+		layer.timer = setTimeout(() => {
+			layer.box.style.visibility = "hidden";	// less work for the browser than only see-through
+			if (Ambience.clock.layers.has(name)) Ambience.clock.remove(name);
+			if (name !== "background") return;
+			this.endVisit();
+			this.setTextColours(false);
+		}, Ambience.settings.fadeTime);
+	},
+
+	// Show what is painted in a layer, and let it move
+	reveal (name) {
+		const { box, painter } = this.layers[name];
+		if (!painter) return;
+		if (name === "background") this.setTextColours(true);
+		box.style.visibility = "";
+		box.style.opacity = name === "border" ? Ambience.settings.borderBrightness : 1;
+		if (!this.paused) Ambience.clock.add(name, ...painter);
+	},
+
 	// Paint a layer again, for the size of the window
 	build (name) {
 		const layer = this.layers[name];
 		this.clear(name);
+		layer.painted = layer.wanted?.key ?? null;	// also if it fails, or it would fail again at every page change
 		if (!layer.wanted) return;
 		this.size = { width: window.innerWidth, height: window.innerHeight };
 		try {
@@ -360,13 +427,9 @@ Module.register("MMM-Ambience", {
 			this.clear(name);
 			return;
 		}
-		if (name === "background") {
-			this.setTextColours(true);
-			setTimeout(() => Ambience.sendVisitor(), Ambience.settings.fadeTime + 5000);
-		}
+		if (name === "background") setTimeout(() => Ambience.sendVisitor(), Ambience.settings.fadeTime + 5000);
 		this.showLabel(name);
-		layer.box.style.opacity = name === "border" ? Ambience.settings.borderBrightness : 1;
-		if (!this.paused) Ambience.clock.add(name, ...layer.painter);
+		this.reveal(name);
 	},
 
 	// From one background to the next, without black in between
@@ -374,6 +437,7 @@ Module.register("MMM-Ambience", {
 		const layer = this.layers.background, { fadeTime, backgroundBrightness } = Ambience.settings;
 		this.endVisit();
 		const old = [...layer.box.children];
+		layer.painted = layer.wanted.key;
 		try {
 			layer.painter = this.background(layer.wanted);
 		} catch (error) {
@@ -390,9 +454,12 @@ Module.register("MMM-Ambience", {
 	},
 
 	rebuild () {
-		for (const name of Object.keys(this.layers)) {
-			// A layer that is fading out is painted for the new size at the end of that
-			if (this.layers[name].painter) this.build(name);
+		for (const [name, layer] of Object.entries(this.layers)) {
+			// A layer that is fading out is painted for the new size at the end of that, and a hidden one when its page comes
+			if (layer.isHidden) {
+				this.clear(name);
+				layer.painted = null;
+			} else if (layer.painter) this.build(name);
 		}
 	},
 
@@ -410,7 +477,7 @@ Module.register("MMM-Ambience", {
 	// Let a visitor cross the background. Returns false if that can't be now
 	startVisit (name) {
 		const layer = this.layers.background;
-		if (!layer?.painter || this.paused || this.visitor) return false;
+		if (!layer?.painter || layer.isHidden || this.paused || this.visitor) return false;
 		const { width, height } = this.size;
 		const { canvas, fps, draw } = createVisitor(name, width, height, { display: Ambience.settings.display });
 		this.visitor = canvas;
@@ -571,6 +638,6 @@ Module.register("MMM-Ambience", {
 	resume () {
 		this.paused = false;
 		if (!Ambience.clock) return;
-		for (const [name, { painter }] of Object.entries(this.layers)) if (painter) Ambience.clock.add(name, ...painter);
+		for (const [name, { painter, isHidden }] of Object.entries(this.layers)) if (painter && !isHidden) Ambience.clock.add(name, ...painter);
 	}
 });
