@@ -39,6 +39,33 @@ There are two versions of every scene:
 
 ![The five scenes: Christmas, winter, spring, summer and autumn](screenshot.png)
 
+## What is in it
+
+22 special days, 5 backgrounds, 30 borders and 8 overlays:
+
+| Part | Number | Names |
+|---|---|---|
+| Backgrounds | 5 | `hills` (Christmas), `lake` (winter), `spring`, `summer`, `autumn` |
+| Borders for seasons and weather | 6 | `aurora`, `frost`, `blossom`, `fireflies`, `autumn`, `weather` |
+| Borders for holidays | 18 | `garland`, `xmas`, `lights`, `candles`, `advent`, `newyear`, `valentine`, `clover`, `easter`, `midsummer`, `harvest`, `spiderweb`, `halloween`, `flags`, `fireworks`, `lunarnewyear`, `holi`, `diwali` |
+| Borders for a part of the day | 5 | `sunrise`, `dew`, `sunset`, `lanterns`, `stars` |
+| Border for birthdays and other days you choose | 1 | `railway` |
+| Overlays | 8 | `snow`, `petals`, `leaves`, `plumblossom`, `fireworks`, `confetti`, `hearts`, `raindrops` |
+
+The border `flags` has a version for 8 countries, and `fireworks` for 4.
+
+| Special days | Number | Which |
+|---|---|---|
+| In the calendar of the northern hemisphere | 7 | Christmas, New Year, Valentine's Day, St Patrick's Day, Easter, midsummer, Halloween |
+| National days | 7 | Canada, Denmark, Finland, France, Norway, Sweden, USA |
+| Other days of a country | 4 | Lucia (Denmark, Norway and Sweden), Thanksgiving in Canada, Thanksgiving in the USA, Bonfire Night (UK) |
+| [Holidays of many countries](#advent-diwali-holi-and-lunar-new-year) | 4 | Advent, Diwali, Holi, Lunar New Year |
+
+The last three groups only come when you choose them with [`holidays`](#the-calendar-and-the-borders). You can also add your own days.
+
+On most special days only the border changes, in front of the scene of the season. Christmas has its own scene, Lunar New Year its own overlay,
+and Diwali has no background.
+
 ## Try it first
 
 **[Open the live preview](https://elentophanes.github.io/MMM-Ambience/preview.html)** in your browser. It runs the real module without MagicMirror, with buttons

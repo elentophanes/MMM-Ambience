@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The README has an overview of all special days, backgrounds, borders and overlays. Nothing changes on the mirror
+
 ## 0.8.0 (2026-12-30)
 
 - Four new borders for holidays that move: `advent`, `diwali`, `holi` and `lunarnewyear`. They are off until you choose them, for example with

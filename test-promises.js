@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { files, scenes, overlays, borders } = require("./pretend-mirror.js");
+const { files, backgrounds, scenes, overlays, borders } = require("./pretend-mirror.js");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
 
@@ -38,7 +38,26 @@ test("the preview page loads every file of the module, nothing from the internet
 	}
 });
 
-test("the performance check runs, and stops at a wrong word", () => {
+test("the overview in the README has every background, border and overlay, and counts them right", () => {
+	const [, section] = (/## What is in it\n([\s\S]+?)\n## /).exec(read("README.md").replaceAll("\r", ""));
+	const rows = [...section.matchAll(/^\| (.+?) \| (\d+) \| (.+) \|$/gm)].map(([, part, number, names]) => ({ part, number: Number(number), names }));
+	const named = (word) => rows.filter(({ part }) => part.startsWith(word)).flatMap(({ number, names }) => {
+		const list = [...names.matchAll(/`(\w+)`/g)].map(([, name]) => name);
+		assert.equal(list.length, number, names);
+		return list;
+	});
+	assert.deepEqual(named("Background").sort(), Object.keys(backgrounds).sort());
+	assert.deepEqual(named("Border").sort(), [...borders].sort());
+	assert.deepEqual(named("Overlay").sort(), [...overlays].sort());
+
+	const days = rows.filter(({ names }) => !names.includes("`"));
+	assert.equal(days.length, 4);
+	for (const { number, names } of days) assert.equal(names.replaceAll(/\(.*?\)/g, "").split(",").length, number, names);
+	const total = days.reduce((sum, { number }) => sum + number, 0);
+	assert.ok(section.includes(`${total} special days, ${Object.keys(backgrounds).length} backgrounds, ${borders.length} borders and ${overlays.length} overlays`));
+});
+
+test("the performance check runs,and stops at a wrong word", () => {
 	const run = (word) => spawnSync(process.execPath, ["perf-draw.js", word], { cwd: __dirname, encoding: "utf8" });
 	const good = run("light");
 	assert.equal(good.status, 0, good.stderr);
