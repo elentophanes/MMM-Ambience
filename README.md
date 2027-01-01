@@ -141,6 +141,8 @@ Then restart MagicMirror.
 
 ## Settings
 
+All settings go between the braces of `config: { }`, in one of the two entries of the module. Restart MagicMirror after a change.
+
 | Setting | Default | What it does |
 |---|---|---|
 | `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` always shows that one |
@@ -215,8 +217,38 @@ sensitive to flashing light, still leave them out.
 
 ### Rain and snow that follow the weather
 
-With `weather: true` the overlay shows the weather of this moment. It listens to MagicMirror's own weather module, so you need an entry of that
-with `type: "current"`. The place and the provider are the ones you chose there.
+With `weather: true` the overlay shows the weather of this moment. It is off by default: then the overlay follows the calendar, and it can snow on the
+mirror when it is dry outside.
+
+It listens to MagicMirror's own weather module, so you need an entry of that with `type: "current"`. The place and the provider are the ones
+you chose there. If you have one already, only add `weather: true`:
+
+```js
+{
+	module: "weather",
+	position: "top_right",
+	config: {
+		weatherProvider: "openmeteo",	// needs no key
+		type: "current",
+		lat: 51.48,
+		lon: 0
+	}
+},
+{
+	module: "MMM-Ambience",
+	position: "fullscreen_below",
+	config: {
+		display: "mirror",
+		lat: 51.48,
+		lon: 0,
+		weather: true
+	}
+},
+{
+	module: "MMM-Ambience",
+	position: "fullscreen_above"
+},
+```
 
 | Weather | Overlay |
 |---|---|
@@ -225,7 +257,8 @@ with `type: "current"`. The place and the provider are the ones you chose there.
 | Sleet, or rain and snow together | `snow`, half as much, with a few `raindrops` |
 | Dry | That of the calendar, such as petals or leaves, but no snow. Also not at Christmas |
 
-- [Your own overlays](#your-own-overlays) and messages from other modules go first. For snow at Christmas in any weather:
+- [Your own overlays](#your-own-overlays) and messages from other modules go first. So a line in `overlays` without dates hides the weather all year.
+  For snow at Christmas in any weather:
   `overlays: [{ show: "snow", from: "12-24", to: "12-26" }]`.
 - The background and the border still follow the calendar.
 - Light snow is less than 0.5 mm of water in an hour, and heavy snow 2 mm or more. This works with the providers `openmeteo`, `openweathermap`, `smhi` and
@@ -238,13 +271,45 @@ with `type: "current"`. The place and the provider are the ones you chose there.
 
 ### Your own pictures
 
-Put your files in a folder `custom` inside the module. An update with `git pull` leaves that folder alone:
+1. Make a folder `custom` inside the module. An update with `git pull` leaves that folder alone:
 
-```bash
-mkdir -p ~/MagicMirror/modules/MMM-Ambience/custom
-```
+   ```bash
+   mkdir -p ~/MagicMirror/modules/MMM-Ambience/custom
+   ```
 
-**A photo as the background:**
+2. Copy your files into it. For example from another computer, with your own user name and the name of your mirror:
+
+   ```bash
+   scp summer.jpg pi@raspberrypi:~/MagicMirror/modules/MMM-Ambience/custom/
+   ```
+
+3. Add `backgrounds`, `overlays` or both to the settings in `config.js`, and restart MagicMirror. This shows one photo all year, with balloons
+   and hearts that rise in front of it:
+
+   ```js
+   {
+     module: "MMM-Ambience",
+     position: "fullscreen_below",
+     config: {
+       display: "mirror",
+       lat: 51.48,
+       lon: 0,
+       backgrounds: [{ show: "custom/summer.jpg", position: "right" }],
+       overlays: [{ show: "own", items: ["🎈", "❤️"], move: "rise", size: 70, count: 20 }]
+     }
+   },
+   {
+     module: "MMM-Ambience",
+     position: "fullscreen_above"
+   },
+   ```
+
+Emojis need no files, only [a font](#good-to-know-about-your-own-pictures). To see first how a photo looks, try it in the
+[live preview](https://elentophanes.github.io/MMM-Ambience/preview.html).
+
+#### A photo as the background
+
+With dates, it only comes on those days:
 
 ```js
 backgrounds: [
@@ -263,14 +328,15 @@ The first line that fits is used, instead of the background of the scene. The ov
 | `fit` | `"cover"` fills the screen and cuts off the edges. `"contain"` shows the whole photo, with black around it. Without it, `"cover"` |
 | `position` | `"center"`, `"left"`, `"right"`, `"top"` or `"bottom"`: the side of the photo that stays in sight with `"cover"`, or where it goes with `"contain"`. Without it, `"center"` |
 
-On a screen in portrait, a photo in landscape loses more than half its width with `"cover"`. If the best part is at the left, use `position: "left"`.
-A photo in portrait from a phone also loses a strip at the sides, like the lighthouse here:
+On a screen in portrait, a photo in landscape loses more than half its width with `"cover"`. If the best part is at the left, use `position: "left"`
+in the line of the photo. That is another `position` than the one of the module, which stays `"fullscreen_below"`.
+A photo in portrait from a phone also loses a strip at the sides. Here `position: "right"` brings the whole lighthouse into sight:
 
 ![Two photos on the mirror, each with position center and right. Center cuts the lighthouse in half, and right shows all of it](https://raw.githubusercontent.com/elentophanes/Mirror-Modules-Media/main/ambience/own-photos.jpg)
 
 A photo covers the whole screen, so a mirror reflects less behind it, also with `display: "mirror"`.
 
-**Pictures and emojis that move in front of the text:**
+#### Pictures and emojis that move in front of the text
 
 ```js
 overlays: [
@@ -279,7 +345,8 @@ overlays: [
 ]
 ```
 
-`"own"` shows only your items. With another overlay, such as `"snow"`, they come along with it.
+`"own"` shows only your items. With another overlay, such as `"snow"`, they come along with it. This example has balloons, a cake and a logo on
+7 March, and reindeer in the snow in December. Without `from` and `to` they come every day, instead of the overlay of the scene.
 
 | Part | What it does |
 |---|---|
@@ -289,7 +356,7 @@ overlays: [
 | `move` | `"fall"` or `"rise"`. Without it, `"fall"` |
 | `turn` | `"sway"`, `"spin"` or `"none"`. Without it, `"sway"`. Use `"spin"` only for things that may be upside down |
 
-**Good to know:**
+#### Good to know about your own pictures
 
 - The files can be `jpg`, `png`, `webp`, `svg`, `gif` or `avif`. A moving picture stands still. The browser can't show photos in the iPhone's HEIC format: save those as JPG first.
 - The name has to be exactly the same, also the capitals. A file that can't be loaded is skipped, with an error in the log, and the scene is there instead.

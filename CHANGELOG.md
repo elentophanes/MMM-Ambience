@@ -2,13 +2,19 @@
 
 ## 0.10.0 (2027-01-01)
 
-- Your own pictures. A new setting `backgrounds` shows a photo behind the text, or a background of the module on your own dates:
-  `backgrounds: [{ show: "custom/summer.jpg", from: "07-01", to: "07-31" }]`. With `position` you choose which side of it stays in sight
-- Your own pictures and emojis can fall or rise in front of the text, alone or along with another overlay:
+Three new things, all off until you add them to the settings. Without them nothing changes. The README has the steps, with complete examples.
+
+- **[Your own photo as the background](README.md#a-photo-as-the-background).** Put the file in a folder `custom` inside the module, which an update leaves alone, and add
+  `backgrounds: [{ show: "custom/summer.jpg", from: "07-01", to: "07-31" }]`. Leave out the dates for all year.
+  Does it cut off the best part? `position: "right"` (or `"left"`, `"top"`, `"bottom"`) chooses which side stays in sight
+- **[Your own pictures and emojis](README.md#pictures-and-emojis-that-move-in-front-of-the-text)** that fall or rise in front of the text, alone or along with another overlay:
   `overlays: [{ show: "own", items: ["🎈", "custom/logo.svg"], move: "rise" }]`
-- The files go in the folder `custom` of the module, which an update leaves alone. Without these settings nothing changes
-- New setting `weather: true`: rain and snow in front of the text when it rains or snows outside, both together for sleet, light or heavy snow, and no snow when it is dry. It listens to
-  MagicMirror's own weather module, so it needs no other account or key. Asked for by plainbroke on the forum
+- **[Rain and snow that follow the weather](README.md#rain-and-snow-that-follow-the-weather):** `weather: true`. Rain when it rains outside, light or heavy snow when it snows, both together
+  for sleet, and no snow when it is dry. It needs MagicMirror's own weather module with `type: "current"`, and no other account or key. Asked for by
+  plainbroke on the forum
+
+Also:
+
 - `preview.html` can show your own pictures too, which stay in your browser, and the weather
 
 ## 0.9.0 (2026-12-31)
