@@ -9,6 +9,7 @@ const Ambience = {
 		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter", "spring", "summer", "autumn" or "none"
 		backgrounds: [],	// your own backgrounds, such as { show: "custom/summer.jpg", from: "07-01", to: "07-31" }. The first line that fits is used
 		overlays: [],	// your own overlays, such as { show: "confetti", from: "12-31", to: "01-01" } or { show: "own", items: ["custom/logo.svg"] }
+		weather: false,	// true: rain and snow when MagicMirror's weather module says so, and no snow when it is dry
 		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Not for Christmas
 		quality: "auto",	// "full", or "light" for a computer without graphics acceleration. "auto" finds out which one fits
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
@@ -79,6 +80,18 @@ const Ambience = {
 		autumn: { background: { show: "autumn" }, overlay: { show: "leaves", amount: 0.35 } },
 		none: { background: { show: "none" }, overlay: { show: "none" } }
 	},
+	// The overlay for the setting "weather", by the name of the picture that the weather module shows, such as "day-rain". Each
+	// provider has its own selection of them. The first line that fits is used, and for all other weather it is dry
+	weatherOverlays: [
+		{ names: /sandstorm/, show: "none" },
+		{ names: /sleet-storm/, show: "raindrops" },	// a thunderstorm with hail, often in summer
+		{ names: /sleet|rain-mix/, show: "snow", amount: 0.5 },	// rain and snow together
+		{ names: /snow/, show: "snow" },
+		{ names: /sprinkle|drizzle/, show: "raindrops", amount: 0.4 },
+		{ names: /shower/, show: "raindrops", amount: 0.7 },
+		{ names: /rain|storm|hail/, show: "raindrops" }
+	],
+	weatherHours: 3,	// after this time without news the weather isn't known any more
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
 	// The light quality. Without graphics acceleration every see-through canvas over the whole screen costs a lot, so the
 	// border and the overlay share one there: the layer "front". The snow is slower, because that hides the lower speed
@@ -91,6 +104,7 @@ const Ambience = {
 	chooser: null,
 	images: null,	// your own pictures
 	overrides: { background: null, overlay: null },	// set by a notification
+	weather: null,	// the last news of the weather module: { type, time }
 	page: null,	// the page that MMM-pages shows now, from 1. null: not known
 	timers: {},
 	lastVisit: null,
@@ -119,6 +133,7 @@ const Ambience = {
 		}));
 		const between = (low, high) => (value) => this.isBetween(value, low, high);
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
+		check("weather", (value) => typeof value === "boolean", "true or false");
 		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
 		check("quality", (value) => ["auto", "full", "light"].includes(value), "one of: auto, full, light");
 		check("display", (value) => ["mirror", "screen"].includes(value), "\"mirror\" or \"screen\"");
@@ -235,6 +250,9 @@ const Ambience = {
 		if (typeof MM !== "undefined" && MM.getModules().some(({ name }) => name === "MMM-SeasonalBorders") && this.settings.layers.includes("border")) {
 			Log.warn("[MMM-Ambience] MMM-SeasonalBorders is on too, so there are two borders. Set disabled: true on it, or leave \"border\" out of layers.");
 		}
+		if (this.settings.weather && typeof MM !== "undefined" && !MM.getModules().some(({ name }) => (/weather/i).test(name))) {
+			Log.warn("[MMM-Ambience] The setting weather needs a weather module in the config, such as MagicMirror's own with type: \"current\". Until then the overlay follows the calendar.");
+		}
 		for (const part of this.parts) part.prepare();
 		this.refresh();
 		setInterval(() => this.refresh(), 60 * 1000);
@@ -246,18 +264,32 @@ const Ambience = {
 	},
 
 	// The line of the schedule for "background" or "overlay" that counts now. A message goes first, then
-	// the setting "backgrounds" or "overlays", and then the setting "scene"
+	// the setting "backgrounds" or "overlays", then the weather, and then the setting "scene"
 	choose (layer) {
 		if (this.overrides[layer]) return this.overrides[layer];
 		const date = this.chooser.now();
 		const own = this.settings[`${layer}s`].find((line) => BordersCalendar.fits(line, date) && (!line.dark || this.chooser.light() === "night") && !this.isBroken(line));
 		if (own) return own;
+		const weather = layer === "overlay" ? this.weatherNow() : null;
+		if (weather && weather.show !== "none") return weather;
+		const line = this.chooseScene(layer, date);
+		return weather && line.show === "snow" ? weather : line;	// it is dry, so no snow. Petals and leaves can stay
+	},
+
+	// The same, by the setting "scene" or the calendar
+	chooseScene (layer, date) {
 		if (this.settings.scene !== "auto") return this.scenes[this.settings.scene][layer];
 		const seasons = this.chooser.seasons();
 		return this.schedules[layer].find((line) => {
 			if (line.borders) return line.borders.some((border) => seasons.includes(border));
 			return BordersCalendar.fits(this.chooser.isSouth ? line.south : line, date);
 		}) ?? { show: "none" };
+	},
+
+	// The overlay that shows the weather of this moment, "none" when it is dry, or null when it isn't known or not asked for
+	weatherNow () {
+		if (!this.settings.weather || !this.weather || performance.now() - this.weather.time > this.weatherHours * 3600 * 1000) return null;
+		return this.weatherOverlays.find(({ names }) => names.test(this.weather.type)) ?? { show: "none" };
 	},
 
 	// The files that a line needs
@@ -336,6 +368,15 @@ const Ambience = {
 		if (this.settings && Object.keys(this.settings.pages).length) this.refresh();
 	},
 
+	// The weather module sends this every 10 minutes or so, and perhaps before this module has started. Its entries for the
+	// hours and the days send it too, without the current weather
+	hearWeather (current) {
+		if (!current) return;
+		const { weatherType: type } = current;
+		this.weather = typeof type === "string" && type ? { type, time: performance.now() } : null;
+		if (this.settings?.weather) this.refresh();
+	},
+
 	// Every message reaches both copies. Only the first one passes it on
 	receive (notification, payload) {
 		const [, what, action] = (/^AMBIENCE_(SCENE|BACKGROUND|OVERLAY)_(SET|RESET)$/).exec(notification) ?? [];
@@ -411,6 +452,7 @@ Module.register("MMM-Ambience", {
 
 	notificationReceived (notification, payload) {
 		if (!Ambience.parts.includes(this)) return;
+		if (notification === "WEATHER_UPDATED" && Ambience.parts[0] === this) Ambience.hearWeather(payload?.currentWeather);	// the border hears it below
 		if (notification === "DOM_OBJECTS_CREATED") Ambience.begin();
 		else if (notification === "NEW_PAGE") Ambience.turnTo(payload);
 		else if (Ambience.settings && Ambience.parts[0] === this) Ambience.receive(notification, payload);

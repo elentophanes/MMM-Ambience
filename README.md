@@ -29,7 +29,7 @@ and a night, and follow the sun. That needs `lat` and `lon`; without them they g
 In front of these scenes, the border with the fireflies waits for the dusk, and has no moon of its own.
 
 Fireworks, confetti, hearts and raindrops are there too, but only come when you ask for them: with
-[your own dates](#your-own-overlays), or with a message from another module.
+[your own dates](#your-own-overlays), or with a message from another module. Rain and snow can also [follow the weather](#rain-and-snow-that-follow-the-weather).
 
 You can also use [your own pictures](#your-own-pictures): a photo as the background, and pictures or emojis that fall or rise in front of the text.
 
@@ -146,6 +146,7 @@ Then restart MagicMirror.
 | `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` always shows that one |
 | `backgrounds` | `[]` | [Your own backgrounds](#your-own-pictures), such as a photo |
 | `overlays` | `[]` | [Your own overlays](#your-own-overlays), such as confetti at New Year |
+| `weather` | `false` | `true`: [rain and snow that follow the weather](#rain-and-snow-that-follow-the-weather) |
 | `light` | `"auto"` | For the four seasons. `"auto"` follows the sun. `"day"`, `"dusk"` or `"night"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
 | `quality` | `"auto"` | `"full"`, or `"light"` for a computer without graphics acceleration. `"auto"` finds out which one fits, see [below](#on-a-raspberry-pi-turn-on-graphics-acceleration) |
@@ -211,6 +212,27 @@ There is one overlay at a time.
 
 The fireworks never burst more than three times in one second, whatever the `amount`. If someone who sees the mirror is
 sensitive to flashing light, still leave them out.
+
+### Rain and snow that follow the weather
+
+With `weather: true` the overlay shows the weather of this moment. It listens to MagicMirror's own weather module, so you need an entry of that
+with `type: "current"`. The place and the provider are the ones you chose there.
+
+| Weather | Overlay |
+|---|---|
+| Drizzle, showers, rain, thunderstorm, hail | `raindrops`: a few for drizzle, more for showers, and most for the others |
+| Snow | `snow` |
+| Sleet, or rain and snow together | `snow`, half as much |
+| Dry | That of the calendar, such as petals or leaves, but no snow. Also not at Christmas |
+
+- [Your own overlays](#your-own-overlays) and messages from other modules go first. For snow at Christmas in any weather:
+  `overlays: [{ show: "snow", from: "12-24", to: "12-26" }]`.
+- The background and the border still follow the calendar.
+- The weather module asks for news every 10 minutes, and some providers are behind or have a forecast instead of a measurement. So it can rain
+  outside before it rains on the mirror.
+- After a start, and after 3 hours without news, the overlay follows the calendar until the weather is known.
+- With entries for the current weather in two places, the last news counts, whichever place it is from.
+- Another weather module works too if it sends the same message, `WEATHER_UPDATED`, with `currentWeather.weatherType`.
 
 ### Your own pictures
 

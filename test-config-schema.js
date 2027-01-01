@@ -32,7 +32,7 @@ test("the module accepts the values in the schema, and refuses others", () => {
 	};
 	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => !["backgrounds", "overlays", "pages"].includes(name));	// after it come the settings of the border
 	for (const name of own) {
-		const { enum: values, minimum, maximum, items } = properties[name];
+		const { type, minimum, maximum, items } = properties[name], values = type === "boolean" ? [true, false] : properties[name].enum;
 		for (const value of values ?? (items ? items.enum.map((item) => [item]) : [minimum, maximum])) assert.ok(isAccepted(name, value), `${name}: ${value}`);
 		for (const value of values ? ["wrong"] : items ? [["wrong"]] : [minimum - 0.01, maximum + 0.01]) assert.ok(!isAccepted(name, value), `${name}: ${value}`);
 	}

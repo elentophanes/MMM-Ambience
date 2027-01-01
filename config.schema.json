@@ -22,6 +22,11 @@
       "items": { "$ref": "#/definitions/overlay" },
       "default": []
     },
+    "weather": {
+      "description": "true: rain and snow when MagicMirror's weather module says so, and no snow when it is dry.",
+      "type": "boolean",
+      "default": false
+    },
     "light": {
       "description": "For the four seasons. \"auto\" follows the sun.",
       "enum": ["auto", "day", "dusk", "night"],

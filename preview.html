@@ -129,7 +129,8 @@
 	}
 	const send = (notification, payload) => { for (const copy of copies) copy.notificationReceived(notification, payload); };
 	send("DOM_OBJECTS_CREATED");
-	send("WEATHER_UPDATED", { currentWeather: { temperature: 8 } });	// for the border "weather"
+	const sendWeather = (weatherType) => send("WEATHER_UPDATED", { currentWeather: { temperature: 8, weatherType } });	// the temperature is for the border "weather"
+	sendWeather("day-cloudy");
 
 	const panel = document.getElementById("buttons");
 	let demo = null, sleigh = null;
@@ -160,6 +161,12 @@
 		if (borders.selectedIndex === 0) showBorder();
 	};
 	const showOverlay = (overlay) => send("AMBIENCE_OVERLAY_SET", { overlay });
+	// As if the weather module says so. null: the overlay doesn't follow the weather
+	const showWeather = (type) => {
+		Ambience.settings.weather = type !== null;
+		send("AMBIENCE_OVERLAY_RESET");
+		if (type) sendWeather(type);
+	};
 	const setLight = (light) => {
 		Ambience.settings.light = light;
 		Ambience.refresh();
@@ -256,6 +263,7 @@
 	addRow("Scene", ...Object.keys(Ambience.scenes).map((name) => button(name, () => showScene(name))), button("sleigh", callSleigh));
 	addRow("Light", ...["auto", "day", "dusk", "night"].map((light) => button(light, () => setLight(light))));
 	addRow("Overlay", ...[...Ambience.overlays, "none"].map((name) => button(name, () => showOverlay(name))));
+	addRow("Weather", ...Object.entries({ "don't follow": null, dry: "day-cloudy", drizzle: "sprinkle", showers: "showers", rain: "rain", sleet: "sleet", snow: "snow" }).map(([name, type]) => button(name, () => showWeather(type))));
 	addRow("Your photo", chooseFiles("choose a photo", false, ([name]) => { photo = name; showPhoto(); }), fit);
 	addRow("Your items", emojis, chooseFiles("add pictures", true, (names) => { pictures.push(...names); showItems(); }), button("show", showItems), button("no pictures", () => { pictures = []; showItems(); }), along, move, turn);
 	addRow("Border", borders);

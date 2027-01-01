@@ -14,8 +14,8 @@ const longestTimer = 2 ** 31 - 1;	// ms, almost 25 days. The browser can't hold 
 
 /* Start the module on a pretend page, where time only passes with wait(). Every call has its own copy of everything.
    hasChip: what the pretend browser says about graphics acceleration. positions: where the module is in the config.
-   early: messages that come before MagicMirror says that everything is on the page */
-function start (config = {}, { hasChip = true, positions = ["fullscreen_below", "fullscreen_above"], early = [] } = {}) {
+   early: messages that come before MagicMirror says that everything is on the page. modules: the names of all modules in the config */
+function start (config = {}, { hasChip = true, positions = ["fullscreen_below", "fullscreen_above"], early = [], modules } = {}) {
 	const log = { info: [], warn: [], error: [] }, timers = new Map(), visits = [], asked = [], clocks = [];
 	let definition, time = 0, id = 0;
 	const element = () => ({
@@ -28,6 +28,7 @@ function start (config = {}, { hasChip = true, positions = ["fullscreen_below", 
 	});
 	const context = vm.createContext({
 		BordersCalendar,
+		...(modules && { MM: { getModules: () => modules.map((name) => ({ name })) } }),
 		LayerClock: class { constructor (options) { clocks.push(options); } },
 		Module: { register: (name, module) => { definition = module; } },
 		Log: Object.fromEntries(Object.entries(log).map(([kind, lines]) => [kind, (...words) => lines.push(words.join(" "))])),
@@ -206,6 +207,104 @@ test("a wrong line of overlays is skipped and reported, and the others still cou
 		assert.equal(page.scene(), "hills snow", JSON.stringify(overlays));
 		assert.equal(page.log.error.length, 1);
 	}
+});
+
+const weather = (weatherType) => ["WEATHER_UPDATED", { currentWeather: { temperature: 3, weatherType } }];
+
+test("with the setting weather, the overlay follows the weather, and the background doesn't", () => {
+	const page = start({ ...north, weather: true, testDate: "2027-01-20" });
+	assert.equal(page.scene(), "lake snow");	// no news yet: the calendar
+	for (const [type, overlay, amount] of [
+		["day-rain", "raindrops", 1], ["night-alt-rain", "raindrops", 1], ["rain", "raindrops", 1], ["thunderstorm", "raindrops", 1], ["day-hail", "raindrops", 1],
+		["day-showers", "raindrops", 0.7], ["night-alt-storm-showers", "raindrops", 0.7], ["day-sprinkle", "raindrops", 0.4],
+		["day-snow", "snow", 1], ["night-snow-wind", "snow", 1], ["snowflake-cold", "snow", 1], ["day-snow-thunderstorm", "snow", 1],
+		["sleet", "snow", 0.5], ["night-alt-rain-mix", "snow", 0.5], ["day-sleet-storm", "raindrops", 1],
+		["day-sunny", "none"], ["night-clear", "none"], ["cloudy", "none"], ["day-fog", "none"], ["strong-wind", "none"], ["sandstorm", "none"], ["something-new", "none"]
+	]) {
+		page.send(...weather(type));
+		assert.equal(page.scene(), `lake ${overlay}`, type);
+		if (amount) assert.equal(page.parts[0].wanted.overlay.amount, amount, type);
+	}
+	assert.deepEqual([page.log.warn, page.log.error], [[], []]);
+});
+
+test("dry weather only takes the snow away", () => {
+	const page = start({ ...north, weather: true, holidays: ["lunar-new-year"], daily: { during: "never" } });
+	for (const [date, expected] of [["2027-12-25", "hills none"], ["2027-01-20", "lake none"], ["2027-02-06", "lake plumblossom"], ["2027-04-10", "spring petals"], ["2027-07-10", "summer none"], ["2027-10-10", "autumn leaves"]]) {
+		page.goTo(date);
+		page.send(...weather("day-sunny"));
+		assert.equal(page.scene(), expected, date);
+		page.send(...weather("rain"));
+		assert.equal(page.scene(), `${expected.split(" ")[0]} raindrops`, date);
+	}
+	for (const scene of ["winter", "none"]) {
+		const other = start({ ...north, weather: true, scene });
+		other.send(...weather("day-sunny"));
+		assert.equal(other.scene().split(" ")[1], "none");
+		other.send(...weather("snow"));
+		assert.equal(other.scene().split(" ")[1], "snow");
+	}
+});
+
+test("messages and someone's own overlays go before the weather", () => {
+	const page = start({ ...north, weather: true, overlays: [{ show: "confetti", from: "03-07", to: "03-07" }, { show: "snow", from: "12-24", to: "12-25" }], testDate: "2027-03-07" });
+	page.send(...weather("rain"));
+	assert.equal(page.scene(), "spring confetti");
+	page.goTo("2027-03-08");
+	assert.equal(page.scene(), "spring raindrops");
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: "hearts", minutes: 10 });
+	assert.equal(page.scene(), "spring hearts");
+	page.wait(10);
+	assert.equal(page.scene(), "spring raindrops");
+	page.goTo("2027-12-24");
+	page.send(...weather("day-sunny"));
+	assert.equal(page.scene(), "hills snow");	// asked for on this day
+});
+
+test("without news for 3 hours, or with news that says nothing, the calendar counts again", () => {
+	const page = start({ ...north, weather: true, testDate: "2027-01-20" });
+	page.send(...weather("rain"));
+	page.wait(179);
+	page.Ambience.refresh();
+	assert.equal(page.scene(), "lake raindrops");
+	page.send("WEATHER_UPDATED", { currentWeather: null, hourlyArray: [] });	// the entry for the hours knows nothing of this moment
+	page.send("WEATHER_UPDATED");
+	page.send("WEATHER_UPDATED", null);
+	assert.equal(page.scene(), "lake raindrops");
+	page.wait(2);
+	page.Ambience.refresh();
+	assert.equal(page.scene(), "lake snow");
+	for (const wrong of [null, undefined, "", 3, {}]) {
+		page.send(...weather("rain"));
+		assert.equal(page.scene(), "lake raindrops");
+		page.send(...weather(wrong));
+		assert.equal(page.scene(), "lake snow", String(wrong));
+	}
+});
+
+test("the weather can come before the module has started, and does nothing without the setting", () => {
+	const early = [weather("rain")], testDate = "2027-01-20";
+	assert.equal(start({ ...north, weather: true, testDate }, { early }).scene(), "lake raindrops");
+	const without = start({ ...north, testDate }, { early });
+	without.send(...weather("day-sunny"));
+	assert.equal(without.scene(), "lake snow");
+	assert.equal(without.parts[0].changes, 1);
+	const wrong = start({ ...north, weather: "yes", testDate }, { early });
+	assert.deepEqual([wrong.scene(), wrong.log.error.length], ["lake snow", 1]);
+});
+
+test("the setting weather without a weather module is reported", () => {
+	const warnings = (weather, modules) => start({ ...north, weather }, { modules }).log.warn.length;
+	assert.equal(warnings(true, ["clock", "MMM-Ambience"]), 1);
+	assert.equal(warnings(true, ["clock", "weather"]), 0);
+	assert.equal(warnings(true, ["MMM-OpenWeatherForecast"]), 0);
+	assert.equal(warnings(false, ["clock"]), 0);
+});
+
+test("the temperature still reaches the border", () => {
+	const page = start({ ...north, weather: true });
+	page.send(...weather("rain"));
+	assert.equal(page.Ambience.chooser.temperature, 3);
 });
 
 test("the light follows the sun, unless it is chosen, and Christmas has none", () => {

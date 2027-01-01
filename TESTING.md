@@ -5,6 +5,7 @@
 | What | How |
 |---|---|
 | Your own pictures: which files are allowed, one that is missing or late, and letting go of what isn't needed | `node --run test`, with made-up pictures |
+| Rain and snow that follow the weather: the names of the weather module, no news, and wrong news | `node --run test`, with made-up messages |
 | Calendar, schedules, messages, settings, wrong input | `node --run test` |
 | Every background, overlay, visitor and border can be drawn, in three screen sizes and both qualities | `node --run test`, on a pretend canvas |
 | No internet, no storage, no text used as page code | `node --run test`: `test-promises.js` searches the code for it |
