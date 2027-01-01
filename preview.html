@@ -229,17 +229,17 @@
 		else Ambience.override(layer, line);
 	};
 	let photo = null, pictures = [];
-	const fit = list("Fit", "cover", "contain"), move = list("Move", "fall", "rise"), turn = list("Turn", "sway", "spin", "none"), along = list("Along with", "own", ...Ambience.overlays);
+	const fit = list("Fit", "cover", "contain"), position = list("Position", "center", "left", "right", "top", "bottom"), move = list("Move", "fall", "rise"), turn = list("Turn", "sway", "spin", "none"), along = list("Along with", "own", ...Ambience.overlays);
 	along.options[0].textContent = "only these";
 	along.options[0].value = "own";
 	const emojis = Object.assign(document.createElement("input"), { type: "text", value: "🎈 🎂" });
 	emojis.setAttribute("aria-label", "Emojis, with spaces between them");
-	const showPhoto = () => { if (photo) useLine("background", { show: photo, fit: fit.value }); };
+	const showPhoto = () => { if (photo) useLine("background", { show: photo, fit: fit.value, position: position.value }); };
 	const showItems = () => {
 		const items = [...pictures, ...emojis.value.split(/\s+/).filter(Boolean)];
 		if (items.length) useLine("overlay", { show: along.value, items, move: move.value, turn: turn.value });
 	};
-	fit.onchange = click(showPhoto);
+	for (const field of [fit, position]) field.onchange = click(showPhoto);
 	for (const field of [emojis, move, turn, along]) field.onchange = click(showItems);
 
 	const borders = document.createElement("select");
@@ -264,7 +264,7 @@
 	addRow("Light", ...["auto", "day", "dusk", "night"].map((light) => button(light, () => setLight(light))));
 	addRow("Overlay", ...[...Ambience.overlays, "none"].map((name) => button(name, () => showOverlay(name))));
 	addRow("Weather", ...Object.entries({ "don't follow": null, dry: "day-cloudy", drizzle: "sprinkle", showers: "showers", rain: "rain", sleet: "sleet", snow: "snow" }).map(([name, type]) => button(name, () => showWeather(type))));
-	addRow("Your photo", chooseFiles("choose a photo", false, ([name]) => { photo = name; showPhoto(); }), fit);
+	addRow("Your photo", chooseFiles("choose a photo", false, ([name]) => { photo = name; showPhoto(); }), fit, position);
 	addRow("Your items", emojis, chooseFiles("add pictures", true, (names) => { pictures.push(...names); showItems(); }), button("show", showItems), button("no pictures", () => { pictures = []; showItems(); }), along, move, turn);
 	addRow("Border", borders);
 	addRow("For", button("a display", () => setDisplay("screen")), button("a mirror", () => setDisplay("mirror")));

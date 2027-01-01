@@ -69,13 +69,16 @@ test("the module accepts the overlays in the schema, and refuses others", () => 
 });
 
 test("the module accepts the backgrounds in the schema, and refuses others", () => {
-	const { properties: line, dependencies } = definitions.background, { show, brightness, fit } = line;
+	const { properties: line, dependencies } = definitions.background, { show, brightness, fit, position } = line;
 	const problem = (value) => Ambience.backgroundProblem(value);
 	assert.equal(properties.backgrounds.items.$ref, "#/definitions/background");
 	assert.deepEqual(show.anyOf[1].enum, [...Object.keys(Ambience.backgrounds), "none"]);
 	for (const name of [...show.anyOf[1].enum, "custom/a.jpg"]) assert.equal(problem({ show: name, brightness: brightness.minimum, from: "12-31", to: "easter+1", dark: true }), null);
 	for (const value of fit.enum) assert.equal(problem({ show: "custom/a.jpg", fit: value }), null);
 	assert.ok(problem({ show: "custom/a.jpg", fit: "wrong" }) && problem({ show: "hills", fit: "cover" }));
+	for (const value of position.enum) assert.equal(problem({ show: "custom/a.jpg", position: value }), null);
+	for (const wrong of ["middle", "", null, 0, "constructor"]) assert.ok(problem({ show: "custom/a.jpg", position: wrong }), String(wrong));
+	assert.ok(problem({ show: "hills", position: "left" }));
 	for (const wrong of [brightness.minimum - 0.01, brightness.maximum + 0.01, "1"]) assert.ok(problem({ show: "hills", brightness: wrong }));
 	for (const name of Object.keys(dependencies)) assert.ok(problem({ show: "hills", [name]: "12-31" }));
 	assert.ok(problem({ show: "hills", other: 1 }).includes(Object.keys(line).join(", ")));

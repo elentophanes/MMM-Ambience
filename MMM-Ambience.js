@@ -155,11 +155,13 @@ const Ambience = {
 			const problem = OwnImages.problem(line.show);
 			if (problem) return problem;
 		} else if (!names.includes(line?.show)) return `show has to be your own file, such as "custom/photo.jpg", or one of: ${names.join(", ")}`;
-		const problem = this.lineProblem(line, ["show", "from", "to", "dark", "brightness", "fit"]);
+		const problem = this.lineProblem(line, ["show", "from", "to", "dark", "brightness", "fit", "position"]);
 		if (problem) return problem;
 		if (line.brightness !== undefined && !this.isBetween(line.brightness, 0, 1)) return "brightness has to be a number from 0 to 1";
 		if (line.fit !== undefined && !isPhoto) return "fit is only for your own file";
 		if (line.fit !== undefined && !["cover", "contain"].includes(line.fit)) return "fit has to be \"cover\" or \"contain\"";
+		if (line.position !== undefined && !isPhoto) return "position is only for your own file";
+		if (line.position !== undefined && !["center", "left", "right", "top", "bottom"].includes(line.position)) return "position has to be one of: center, left, right, top, bottom";
 		return null;
 	},
 
@@ -337,7 +339,7 @@ const Ambience = {
 		const light = !background?.hasLight ? undefined : this.settings.light === "auto" ? this.chooser.light() : this.settings.light;
 		const wanted = {
 			background: background && {
-				key: [show, light, line.brightness, line.fit].join("|"), name: show, light, fit: line.fit,
+				key: [show, light, line.brightness, line.fit, line.position].join("|"), name: show, light, fit: line.fit, position: line.position,
 				photo: isPhoto ? this.images.get(show) : null, brightness: line.brightness ?? (isPhoto ? this.photoBrightness : 1)
 			},
 			overlay: overlay.show !== "none" && { key: [overlay.show, overlay.amount, own?.key].join("|"), name: overlay.show, amount: overlay.amount ?? 1, own },
@@ -654,12 +656,12 @@ Module.register("MMM-Ambience", {
 	},
 
 	// Each of the next three makes one layer, and returns its speed and the function that draws a picture
-	background ({ name, light, photo, fit, brightness }) {
+	background ({ name, light, photo, fit, position, brightness }) {
 		const { width, height } = this.size;
 		const context = this.newLayerCanvas("background", 1);
 		context.canvas.style.opacity = Ambience.settings.backgroundBrightness * brightness;
 		if (photo) {
-			drawPhoto(context, photo, width, height, fit);
+			drawPhoto(context, photo, width, height, fit, position);
 			return [1, () => {}];	// nothing moves
 		}
 		const painter = createBackground(name, context, width, height, { display: Ambience.settings.display, light, isCalm: Ambience.isLight });

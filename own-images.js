@@ -61,15 +61,17 @@ class OwnImages {
 	}
 }
 
-// A photo over the whole screen. fit "cover": fills it, and cuts off what sticks out. "contain": all of it, with black around it
-function drawPhoto (c, image, W, H, fit) {
+// A photo over the whole screen. fit "cover": fills it, and cuts off what sticks out. "contain": all of it, with black around it.
+// position: the side of the photo that stays in sight with "cover", and the side of the screen where it goes with "contain"
+function drawPhoto (c, image, W, H, fit, position) {
 	const { naturalWidth: w, naturalHeight: h } = image;
 	const scale = (fit === "contain" ? Math.min : Math.max)(W / w, H / h);
+	const across = { left: 0, right: 1 }[position] ?? .5, down = { top: 0, bottom: 1 }[position] ?? .5;
 	c.save();
 	c.fillStyle = "#000";
 	c.fillRect(0, 0, W, H);
 	c.imageSmoothingQuality = "high";
-	c.drawImage(image, (W - w * scale) / 2, (H - h * scale) / 2, w * scale, h * scale);
+	c.drawImage(image, (W - w * scale) * across, (H - h * scale) * down, w * scale, h * scale);
 	c.restore();
 }
 

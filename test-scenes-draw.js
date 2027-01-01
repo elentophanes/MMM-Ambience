@@ -232,6 +232,33 @@ test("a photo is drawn over the whole screen, and keeps its shape", () => {
 	}
 });
 
+test("the chosen side of a photo stays at that side of the screen", () => {
+	const place = (position, fit, w, h) => {
+		const [width, height] = [1080, 1920], page = openPage(files), context = page.get("newCanvas")(width, height).getContext("2d");
+		let found;
+		context.drawImage = (image, ...values) => { found = values; };
+		page.get("drawPhoto")(context, { naturalWidth: w, naturalHeight: h }, width, height, fit, position);
+		const [x, y, wide, high] = found.map(Math.round), side = (start, size, all) => size === all ? "fits" : start === 0 ? "start" : start + size === all ? "end" : "middle";
+		return `${side(x, wide, width)} ${side(y, high, height)}`;
+	};
+	// A wide photo on a high screen sticks out to the left and right with "cover", and leaves room above and below with "contain"
+	for (const [position, wide, high] of [[undefined, "middle", "middle"], ["center", "middle", "middle"], ["left", "start", "middle"], ["right", "end", "middle"], ["top", "middle", "start"], ["bottom", "middle", "end"]]) {
+		assert.equal(place(position, "cover", 4000, 3000), `${wide} fits`, position);
+		assert.equal(place(position, "contain", 4000, 3000), `fits ${high}`, position);
+		assert.equal(place(position, "cover", 1000, 9000), `fits ${high}`, position);
+		assert.equal(place(position, "contain", 1000, 9000), `${wide} fits`, position);
+	}
+});
+
+test("your own photo is painted with its fit and position from the settings", () => {
+	const places = (line) => {
+		const mirror = run({ quality: "full", backgrounds: [{ show: "custom/a.jpg", ...line }] }, [1080, 1920], { "custom/a.jpg": [4000, 3000] });
+		return mirror.parts[0].layers.background.painted;
+	};
+	const keys = [{}, { position: "left" }, { position: "right" }, { position: "left", fit: "contain" }].map(places);
+	assert.equal(new Set(keys).size, keys.length);	// each of them is painted again when it changes
+});
+
 test("your own items fall or rise over the whole screen, and stay upright when they should", () => {
 	for (const [width, height] of sizes) for (const move of ["fall", "rise"]) for (const turn of ["sway", "spin", "none"]) for (const count of [0, 1, 25]) {
 		const page = openPage(files), context = page.get("newCanvas")(width, height).getContext("2d");

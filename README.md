@@ -259,6 +259,9 @@ The first line that fits is used, instead of the background of the scene. The ov
 | `from`, `to`, `dark` | The same as for [overlays](#your-own-overlays) |
 | `brightness` | 0 to 1. Without it, 0.6 for your own file, because text is hard to read on a bright photo, and 1 for the others |
 | `fit` | `"cover"` fills the screen and cuts off the edges. `"contain"` shows the whole photo, with black around it. Without it, `"cover"` |
+| `position` | `"center"`, `"left"`, `"right"`, `"top"` or `"bottom"`: the side of the photo that stays in sight with `"cover"`, or where it goes with `"contain"`. Without it, `"center"` |
+
+On a screen in portrait, a photo in landscape loses more than half its width with `"cover"`. If the best part is at the left, use `position: "left"`.
 
 A photo covers the whole screen, so a mirror reflects less behind it, also with `display: "mirror"`.
 

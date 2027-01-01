@@ -260,7 +260,8 @@
         "to": { "$ref": "#/definitions/day" },
         "dark": { "description": "Only after dark.", "type": "boolean", "default": false },
         "brightness": { "description": "0.6 for your own file, and 1 for the others, unless you choose another one.", "type": "number", "minimum": 0, "maximum": 1 },
-        "fit": { "description": "For your own file. \"cover\" fills the screen and cuts off the edges. \"contain\" shows all of it, with black around it.", "enum": ["cover", "contain"], "default": "cover" }
+        "fit": { "description": "For your own file. \"cover\" fills the screen and cuts off the edges. \"contain\" shows all of it, with black around it.", "enum": ["cover", "contain"], "default": "cover" },
+        "position": { "description": "For your own file. The side of the photo that stays in sight with \"cover\", or the side of the screen where it goes with \"contain\".", "enum": ["center", "left", "right", "top", "bottom"], "default": "center" }
       },
       "dependencies": { "from": ["to"], "to": ["from"] }
     },
