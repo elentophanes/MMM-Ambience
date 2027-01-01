@@ -264,6 +264,9 @@ The first line that fits is used, instead of the background of the scene. The ov
 | `position` | `"center"`, `"left"`, `"right"`, `"top"` or `"bottom"`: the side of the photo that stays in sight with `"cover"`, or where it goes with `"contain"`. Without it, `"center"` |
 
 On a screen in portrait, a photo in landscape loses more than half its width with `"cover"`. If the best part is at the left, use `position: "left"`.
+A photo in portrait from a phone also loses a strip at the sides, like the lighthouse here:
+
+![Two photos on the mirror, each with position center and right. Center cuts the lighthouse in half, and right shows all of it](https://raw.githubusercontent.com/elentophanes/Mirror-Modules-Media/main/ambience/own-photos.jpg)
 
 A photo covers the whole screen, so a mirror reflects less behind it, also with `display: "mirror"`.
 
@@ -293,7 +296,7 @@ overlays: [
   After you add the file, restart MagicMirror.
 - Emojis need a font. On a Raspberry Pi: `sudo apt install fonts-noto-color-emoji`.
 - Anyone who can open the page of your mirror can also open the files in `custom`.
-- A photo of about 2000 pixels on its longest side is enough for a screen of 1080 x 1920. A much larger one takes more memory while it loads.
+- A photo of about 2000 pixels high is enough for a screen of 1080 x 1920. A much larger one takes more memory while it loads.
 
 ### The calendar and the borders
 

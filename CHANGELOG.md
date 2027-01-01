@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 (not released yet)
+## 0.10.0 (2027-01-01)
 
 - Your own pictures. A new setting `backgrounds` shows a photo behind the text, or a background of the module on your own dates:
   `backgrounds: [{ show: "custom/summer.jpg", from: "07-01", to: "07-31" }]`. With `position` you choose which side of it stays in sight
