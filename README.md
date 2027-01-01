@@ -221,13 +221,15 @@ with `type: "current"`. The place and the provider are the ones you chose there.
 | Weather | Overlay |
 |---|---|
 | Drizzle, showers, rain, thunderstorm, hail | `raindrops`: a few for drizzle, more for showers, and most for the others |
-| Snow | `snow` |
-| Sleet, or rain and snow together | `snow`, half as much |
+| Snow | `snow`: light, normal or heavy, when the provider says how much (see below) |
+| Sleet, or rain and snow together | `snow`, half as much, with a few `raindrops` |
 | Dry | That of the calendar, such as petals or leaves, but no snow. Also not at Christmas |
 
 - [Your own overlays](#your-own-overlays) and messages from other modules go first. For snow at Christmas in any weather:
   `overlays: [{ show: "snow", from: "12-24", to: "12-26" }]`.
 - The background and the border still follow the calendar.
+- Light snow is less than 0.5 mm of water in an hour, and heavy snow 2 mm or more. This works with the providers `openmeteo`, `openweathermap`, `smhi` and
+  `yr`. The others count another way, so their snow is always normal.
 - The weather module asks for news every 10 minutes, and some providers are behind or have a forecast instead of a measurement. So it can rain
   outside before it rains on the mirror.
 - After a start, and after 3 hours without news, the overlay follows the calendar until the weather is known.

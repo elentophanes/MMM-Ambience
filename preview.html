@@ -129,7 +129,7 @@
 	}
 	const send = (notification, payload) => { for (const copy of copies) copy.notificationReceived(notification, payload); };
 	send("DOM_OBJECTS_CREATED");
-	const sendWeather = (weatherType) => send("WEATHER_UPDATED", { currentWeather: { temperature: 8, weatherType } });	// the temperature is for the border "weather"
+	const sendWeather = (weatherType, precipitationAmount) => send("WEATHER_UPDATED", { providerName: "openmeteo", currentWeather: { temperature: 8, weatherType, precipitationAmount } });	// the temperature is for the border "weather"
 	sendWeather("day-cloudy");
 
 	const panel = document.getElementById("buttons");
@@ -162,10 +162,10 @@
 	};
 	const showOverlay = (overlay) => send("AMBIENCE_OVERLAY_SET", { overlay });
 	// As if the weather module says so. null: the overlay doesn't follow the weather
-	const showWeather = (type) => {
+	const showWeather = (type, amount) => {
 		Ambience.settings.weather = type !== null;
 		send("AMBIENCE_OVERLAY_RESET");
-		if (type) sendWeather(type);
+		if (type) sendWeather(type, amount);
 	};
 	const setLight = (light) => {
 		Ambience.settings.light = light;
@@ -263,7 +263,7 @@
 	addRow("Scene", ...Object.keys(Ambience.scenes).map((name) => button(name, () => showScene(name))), button("sleigh", callSleigh));
 	addRow("Light", ...["auto", "day", "dusk", "night"].map((light) => button(light, () => setLight(light))));
 	addRow("Overlay", ...[...Ambience.overlays, "none"].map((name) => button(name, () => showOverlay(name))));
-	addRow("Weather", ...Object.entries({ "don't follow": null, dry: "day-cloudy", drizzle: "sprinkle", showers: "showers", rain: "rain", sleet: "sleet", snow: "snow" }).map(([name, type]) => button(name, () => showWeather(type))));
+	addRow("Weather", ...Object.entries({ "don't follow": [null], dry: ["day-cloudy"], drizzle: ["sprinkle"], showers: ["showers"], rain: ["rain"], sleet: ["sleet"], "light snow": ["snow", 0.2], snow: ["snow", 1], "heavy snow": ["snow", 3] }).map(([name, news]) => button(name, () => showWeather(...news))));
 	addRow("Your photo", chooseFiles("choose a photo", false, ([name]) => { photo = name; showPhoto(); }), fit, position);
 	addRow("Your items", emojis, chooseFiles("add pictures", true, (names) => { pictures.push(...names); showItems(); }), button("show", showItems), button("no pictures", () => { pictures = []; showItems(); }), along, move, turn);
 	addRow("Border", borders);

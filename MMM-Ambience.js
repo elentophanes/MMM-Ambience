@@ -81,16 +81,19 @@ const Ambience = {
 		none: { background: { show: "none" }, overlay: { show: "none" } }
 	},
 	// The overlay for the setting "weather", by the name of the picture that the weather module shows, such as "day-rain". Each
-	// provider has its own selection of them. The first line that fits is used, and for all other weather it is dry
+	// provider has its own selection of them. The first line that fits is used, and for all other weather it is dry. also: a second kind, together with the first
 	weatherOverlays: [
 		{ names: /sandstorm/, show: "none" },
 		{ names: /sleet-storm/, show: "raindrops" },	// a thunderstorm with hail, often in summer
-		{ names: /sleet|rain-mix/, show: "snow", amount: 0.5 },	// rain and snow together
-		{ names: /snow/, show: "snow" },
+		{ names: /sleet|rain-mix/, show: "snow", amount: 0.5, also: { show: "raindrops", amount: 0.4 } },
+		{ names: /snow/, show: "snow" },	// how much: see heavySnow
 		{ names: /sprinkle|drizzle/, show: "raindrops", amount: 0.4 },
 		{ names: /shower/, show: "raindrops", amount: 0.7 },
 		{ names: /rain|storm|hail/, show: "raindrops" }
 	],
+	// Light, normal and heavy snow, by the precipitation in mm of water. Only of the providers that give it for about one hour: others
+	// count the whole day, or the thickness of the snow. Their names don't say how heavy it is either, so there it is normal
+	heavySnow: { providers: ["openmeteo", "openweathermap", "smhi", "yr"], steps: [{ below: 0.5, amount: 0.4 }, { below: 2, amount: 1 }, { below: Infinity, amount: 1.6 }] },
 	weatherHours: 3,	// after this time without news the weather isn't known any more
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
 	// The light quality. Without graphics acceleration every see-through canvas over the whole screen costs a lot, so the
@@ -104,7 +107,7 @@ const Ambience = {
 	chooser: null,
 	images: null,	// your own pictures
 	overrides: { background: null, overlay: null },	// set by a notification
-	weather: null,	// the last news of the weather module: { type, time }
+	weather: null,	// the last news of the weather module: { type, water, time }. water: in mm, or null when it can't be used
 	page: null,	// the page that MMM-pages shows now, from 1. null: not known
 	timers: {},
 	lastVisit: null,
@@ -291,7 +294,9 @@ const Ambience = {
 	// The overlay that shows the weather of this moment, "none" when it is dry, or null when it isn't known or not asked for
 	weatherNow () {
 		if (!this.settings.weather || !this.weather || performance.now() - this.weather.time > this.weatherHours * 3600 * 1000) return null;
-		return this.weatherOverlays.find(({ names }) => names.test(this.weather.type)) ?? { show: "none" };
+		const { type, water } = this.weather, line = this.weatherOverlays.find(({ names }) => names.test(type)) ?? { show: "none" };
+		if (line.show !== "snow" || line.also || water === null) return line;
+		return { ...line, amount: this.heavySnow.steps.find(({ below }) => water < below).amount };
 	},
 
 	// The files that a line needs
@@ -342,7 +347,7 @@ const Ambience = {
 				key: [show, light, line.brightness, line.fit, line.position].join("|"), name: show, light, fit: line.fit, position: line.position,
 				photo: isPhoto ? this.images.get(show) : null, brightness: line.brightness ?? (isPhoto ? this.photoBrightness : 1)
 			},
-			overlay: overlay.show !== "none" && { key: [overlay.show, overlay.amount, own?.key].join("|"), name: overlay.show, amount: overlay.amount ?? 1, own },
+			overlay: overlay.show !== "none" && { key: [overlay.show, overlay.amount, own?.key, overlay.also?.show].join("|"), name: overlay.show, amount: overlay.amount ?? 1, own, also: overlay.also },
 			border: border.border !== "none" && { key: `${this.chooser.key(border)}|${skyline}`, name: border.border, border, skyline }
 		};
 		if (this.isLight) {
@@ -372,10 +377,12 @@ const Ambience = {
 
 	// The weather module sends this every 10 minutes or so, and perhaps before this module has started. Its entries for the
 	// hours and the days send it too, without the current weather
-	hearWeather (current) {
-		if (!current) return;
-		const { weatherType: type } = current;
-		this.weather = typeof type === "string" && type ? { type, time: performance.now() } : null;
+	hearWeather ({ currentWeather, providerName } = {}) {
+		if (!currentWeather) return;
+		const { weatherType: type, precipitationAmount: amount } = currentWeather;
+		const isInch = typeof config !== "undefined" && config.units === "imperial";	// then the weather module has changed it to inches
+		const water = this.heavySnow.providers.includes(providerName) && this.isBetween(amount, 0, 1000) ? amount * (isInch ? 25.4 : 1) : null;
+		this.weather = typeof type === "string" && type ? { type, water, time: performance.now() } : null;
 		if (this.settings?.weather) this.refresh();
 	},
 
@@ -454,7 +461,7 @@ Module.register("MMM-Ambience", {
 
 	notificationReceived (notification, payload) {
 		if (!Ambience.parts.includes(this)) return;
-		if (notification === "WEATHER_UPDATED" && Ambience.parts[0] === this) Ambience.hearWeather(payload?.currentWeather);	// the border hears it below
+		if (notification === "WEATHER_UPDATED" && Ambience.parts[0] === this) Ambience.hearWeather(payload ?? {});	// the border hears it below
 		if (notification === "DOM_OBJECTS_CREATED") Ambience.begin();
 		else if (notification === "NEW_PAGE") Ambience.turnTo(payload);
 		else if (Ambience.settings && Ambience.parts[0] === this) Ambience.receive(notification, payload);
@@ -678,11 +685,13 @@ Module.register("MMM-Ambience", {
 		}];
 	},
 
-	// An overlay with your own items behind it, or only those. part: how many, as a part of the full quality
-	overlayPainter ({ name, amount, own }, { part = 1, speed = 1 } = {}) {
+	// An overlay with your own items behind it, or only those. also: a second kind, for sleet. part: how many, as a part of the full quality
+	overlayPainter ({ name, amount, own, also }, { part = 1, speed = 1 } = {}) {
 		const { width, height } = this.size, painters = [];
 		if (own) painters.push(createOwnItems(own.items, width, height, { ...own, count: Math.round(own.count * part), speed }));
-		if (name !== "own") painters.push(createOverlay(name, width, height, { count: Math.round(Ambience.settings.snowflakes * amount * part), speed }));
+		for (const kind of [{ show: name, amount }, also]) {
+			if (kind && kind.show !== "own") painters.push(createOverlay(kind.show, width, height, { count: Math.round(Ambience.settings.snowflakes * kind.amount * part), speed }));
+		}
 		return { fps: Math.max(...painters.map(({ fps }) => fps)), draw: (context, time) => { for (const { draw } of painters) draw(context, time); } };
 	},
 

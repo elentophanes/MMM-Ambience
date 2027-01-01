@@ -57,7 +57,7 @@ function start (config = {}, { hasChip = true, positions = ["fullscreen_below", 
 	for (const message of early) send(...message);
 	send("DOM_OBJECTS_CREATED");
 	return {
-		Ambience, parts, log, timers, visits, asked, clocks, send,
+		Ambience, parts, log, timers, visits, asked, clocks, send, context,
 		now: () => {	// "background overlay border"
 			const { background, overlay, border } = parts[0].wanted;
 			return [background, overlay, border].map((layer) => layer ? layer.name : "none").join(" ");
@@ -226,6 +226,54 @@ test("with the setting weather, the overlay follows the weather, and the backgro
 		if (amount) assert.equal(page.parts[0].wanted.overlay.amount, amount, type);
 	}
 	assert.deepEqual([page.log.warn, page.log.error], [[], []]);
+});
+
+test("sleet is snow and rain together, and only sleet", () => {
+	const page = start({ ...north, weather: true, testDate: "2027-01-20" }), { parts: [part] } = page;
+	const overlay = (type) => { page.send(...weather(type)); return part.wanted.overlay; };
+	const dry = overlay("day-snow");
+	for (const type of ["sleet", "day-sleet", "night-alt-rain-mix"]) assert.deepEqual(overlay(type).also, { show: "raindrops", amount: 0.4 }, type);
+	for (const type of ["rain", "day-snow", "day-sleet-storm", "day-sprinkle"]) assert.equal(overlay(type).also, undefined, type);
+	assert.notEqual(overlay("sleet").key, dry.key);	// or the layer wouldn't be painted again
+	// The same snow without the rain, from a message, is another picture too
+	const { key } = overlay("sleet");
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: "snow", amount: 0.5 });
+	assert.notEqual(part.wanted.overlay.key, key);
+});
+
+test("the snow and the rain of sleet are both painted, also in the light quality", () => {
+	for (const quality of ["full", "light"]) {
+		const page = start({ ...north, weather: true, quality, testDate: "2027-01-20" }), { Ambience, parts: [part] } = page, made = [], drawn = [];
+		page.context.createOverlay = (name, width, height, { count }) => { made.push([name, count]); return { fps: name === "snow" ? 20 : 30, draw: () => drawn.push(name) }; };
+		page.send(...weather("sleet"));
+		part.size = { width: 1080, height: 1920 };
+		const painter = part.overlayPainter(part.wanted.overlay, quality === "light" ? { part: Ambience.light.snowflakes } : {});
+		assert.deepEqual(made, quality === "light" ? [["snow", 30], ["raindrops", 24]] : [["snow", 50], ["raindrops", 40]]);
+		assert.equal(painter.fps, 30);	// of the fastest one
+		painter.draw({}, 1);
+		assert.deepEqual(drawn, ["snow", "raindrops"]);
+	}
+});
+
+test("light and heavy snow, by the amount of a provider that gives it for an hour", () => {
+	const amountOf = (providerName, precipitationAmount, { type = "day-snow", units } = {}) => {
+		const page = start({ ...north, weather: true, testDate: "2027-01-20" });
+		if (units) page.context.config = { units };
+		page.send("WEATHER_UPDATED", { providerName, currentWeather: { weatherType: type, precipitationAmount } });
+		assert.deepEqual(page.log.error, []);
+		return page.parts[0].wanted.overlay.amount;
+	};
+	for (const provider of ["openmeteo", "openweathermap", "smhi", "yr"]) {
+		assert.deepEqual([0, 0.49, 0.5, 1.99, 2, 30].map((mm) => amountOf(provider, mm)), [0.4, 0.4, 1, 1, 1.6, 1.6], provider);
+	}
+	assert.equal(amountOf("openmeteo", 5, { type: "night-snow-wind" }), 1.6);
+	// An amount that isn't there, is no number, or is of a whole day
+	for (const wrong of [undefined, null, "5", -1, NaN, Infinity]) assert.equal(amountOf("openmeteo", wrong), 1, String(wrong));
+	for (const provider of ["weatherflow", "weatherapi", undefined]) assert.equal(amountOf(provider, 5), 1, provider);
+	// In inches: 0.01 is 0.25 mm, and 0.1 is 2.54 mm
+	assert.deepEqual([0.01, 0.04, 0.1].map((inch) => amountOf("openmeteo", inch, { units: "imperial" })), [0.4, 1, 1.6]);
+	// Rain and sleet keep the amount of their name
+	assert.deepEqual(["rain", "day-sprinkle", "sleet"].map((type) => amountOf("openmeteo", 5, { type })), [1, 0.4, 0.5]);
 });
 
 test("dry weather only takes the snow away", () => {

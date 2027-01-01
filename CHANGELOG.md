@@ -7,7 +7,7 @@
 - Your own pictures and emojis can fall or rise in front of the text, alone or along with another overlay:
   `overlays: [{ show: "own", items: ["🎈", "custom/logo.svg"], move: "rise" }]`
 - The files go in the folder `custom` of the module, which an update leaves alone. Without these settings nothing changes
-- New setting `weather: true`: rain and snow in front of the text when it rains or snows outside, and no snow when it is dry. It listens to
+- New setting `weather: true`: rain and snow in front of the text when it rains or snows outside, both together for sleet, light or heavy snow, and no snow when it is dry. It listens to
   MagicMirror's own weather module, so it needs no other account or key. Asked for by plainbroke on the forum
 - `preview.html` can show your own pictures too, which stay in your browser, and the weather
 
