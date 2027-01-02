@@ -10,6 +10,8 @@ For mirrors with MMM-pages. Without the new parts nothing changes.
 - `preview.html` can show one page: put `&page=2` after the settings in its address. That is for editors that show the page in a frame
 - Fixed: another background came at once, instead of fading in. With a photo, the screen was also too bright for a moment
 - Fixed: with `weather` and the provider `openmeteo`, heavy snow could be light in its first hour
+- Fixed: parts of the spring, summer and autumn scenes could be missing, such as the moose, or the boathouse above its reflection. Seen on a
+  Raspberry Pi 4 with MagicMirror 2.39.0
 
 ## 0.10.1 (2027-01-02)
 

@@ -2,7 +2,7 @@
 /* The backgrounds "spring", "summer" and "autumn", in the light of the day, the dusk or the night.
 
    makeSeason(still, W, H, season, { isMirror, light }) works like createBackground() in backgrounds-draw.js, which calls it.
-   The land is painted in the colours of the day on a layer of its own, and that layer is tinted for the dusk and the night.
+   The land is painted in the colours of the day, each part on a canvas of its own, and that is tinted for the dusk and the night.
    Uses TAU, clamp(), seeded() and newCanvas() from borders-draw.js. */
 
 const SEASON_SKY = {
@@ -102,16 +102,19 @@ function paintSeason(page, W, H, U, season, light, isBare) {
 		for (let k = 0; k < 9; k++) glow(x + between(-150, 150) * U, y + between(-9, 9) * U, between(60, 130) * U, "245,248,248", .09, .22);
 	}
 
-	const land = newCanvas(W, H);
-	const tinted = (paint) => {		// paint on a layer of its own, and give it the light of the moment
-		const layer = land.getContext("2d");
-		layer.clearRect(0, 0, W, H); c = layer; c.lineCap = c.lineJoin = "round"; paint();
+	// Paint on a canvas of its own, and give it the light of the moment. Always a new canvas, which doesn't change after it is copied: on a
+	// Raspberry Pi 4 with MagicMirror 2.39.0 the copy can come after the next change. With one canvas for all, only the last part was on the page
+	const tinted = (paint) => {
+		let layer = newCanvas(W, H);
+		c = layer.getContext("2d"); c.lineCap = c.lineJoin = "round"; paint();
 		if (!isDay) {
-			const copy = newCanvas(W, H); copy.getContext("2d").drawImage(land, 0, 0);
-			c.save(); c.globalCompositeOperation = "multiply"; c.fillStyle = SEASON_TINT[season][light]; c.fillRect(0, 0, W, H);
-			c.globalCompositeOperation = "destination-in"; c.drawImage(copy, 0, 0); c.restore();
+			const bright = layer;
+			layer = newCanvas(W, H); c = layer.getContext("2d"); c.drawImage(bright, 0, 0);
+			c.globalCompositeOperation = "multiply"; c.fillStyle = SEASON_TINT[season][light]; c.fillRect(0, 0, W, H);
+			c.globalCompositeOperation = "destination-in"; c.drawImage(bright, 0, 0);
 		}
-		c = page; c.drawImage(land, 0, 0);
+		c = page; c.drawImage(layer, 0, 0);
+		return layer;
 	};
 	const mist = (y0, y1, alpha) => {
 		if (isBare) return;
@@ -190,13 +193,11 @@ function paintSeason(page, W, H, U, season, light, isBare) {
 		}
 		// Upside down in the water: fading copies of what stands on it
 		const reflect = (foot, h, paint) => {
-			const layer = newCanvas(W, H); const before = c;
-			tinted(paint);
-			layer.getContext("2d").drawImage(land, 0, 0);
+			const layer = tinted(paint);
 			const flipped = newCanvas(W, Math.ceil(h)), f = flipped.getContext("2d");
 			f.scale(1, -1); f.drawImage(layer, 0, -foot); f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = "destination-in";
 			const g = f.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(0,0,0,.42)"); g.addColorStop(1, "rgba(0,0,0,0)"); f.fillStyle = g; f.fillRect(0, 0, W, h);
-			c = before; c.drawImage(flipped, 0, foot);
+			c.drawImage(flipped, 0, foot);
 		};
 		reflect(H * .735, 130 * U, () => {		// the sailing boat
 			const x = W * .27, y = H * .735, s = 62 * U;

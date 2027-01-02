@@ -29,6 +29,17 @@ for (const name of Object.keys(backgrounds)) {
 	});
 }
 
+// On a Raspberry Pi 4 with MagicMirror 2.39.0, a copy to the page can be made after the next change of the canvas it comes from. Then the moose
+// and the boathouse were missing, without an error. So a helper canvas is painted, copied, and then left alone
+test("a helper canvas of a background isn't changed any more after it was copied", () => {
+	for (const name of Object.keys(backgrounds)) for (const display of ["mirror", "screen"]) for (const light of backgrounds[name].hasLight ? ["day", "dusk", "night"] : [undefined]) {
+		const page = openPage(files), canvas = page.get("newCanvas")(1080, 1920);
+		page.get("createBackground")(name, canvas.getContext("2d"), 1080, 1920, { display, light, isCalm: false });
+		const wrong = page.canvases.filter((helper) => helper !== canvas && helper.getContext("2d").isChangedAfterCopy());
+		assert.equal(wrong.length, 0, `${name}, ${display}, ${light}`);
+	}
+});
+
 // How many things are drawn in every picture, when "count" is the setting. The fireworks have their own test
 const pieces = { snow: (count) => count, petals: (count) => count, leaves: (count) => count, plumblossom: (count) => count, confetti: (count) => count, hearts: (count) => Math.ceil(count * 0.3), raindrops: (count) => Math.ceil(count * 1.6) };
 

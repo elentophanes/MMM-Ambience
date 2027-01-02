@@ -46,7 +46,7 @@ const properties = {	// the value at the start, and what is allowed
 
 class Context {
 	constructor (canvas) {
-		Object.assign(this, { canvas, painted: 0, wiped: 0, mayCopyNothing: false });
+		Object.assign(this, { canvas, painted: 0, wiped: 0, mayCopyNothing: false, copied: null });	// copied: what the counters were at the first copy to another canvas
 		this.reset();
 	}
 
@@ -113,6 +113,9 @@ class Context {
 		return !this.isClipped && b === 0 && c === 0 && a * x + e <= 0 && d * y + f <= 0 && a * (x + width) + e >= this.canvas.width - 1 && d * (y + height) + f >= this.canvas.height - 1;
 	}
 
+	// Was this canvas painted or wiped again after it was copied?
+	isChangedAfterCopy () { return this.copied !== null && (this.copied.painted !== this.painted || this.copied.wiped !== this.wiped); }
+
 	measureText (value) { return { width: String(value).length * parseFloat(this.font) / 2 }; }	// about right for letters
 	fillText (value, ...values) {
 		if (typeof value !== "string" || !value) fail(`fillText(${value})`);
@@ -129,7 +132,9 @@ class Context {
 		}
 		if (!image?.getContext) fail(`drawImage(${image})`);
 		if (!(image.width >= 1 && image.height >= 1)) fail(`drawImage() of a canvas without a size, ${image.width} x ${image.height}`);
-		if (!this.mayCopyNothing && !image.getContext("2d").painted) fail("drawImage() of a canvas on which nothing is drawn");
+		const source = image.getContext("2d");
+		if (!this.mayCopyNothing && !source.painted) fail("drawImage() of a canvas on which nothing is drawn");
+		source.copied ??= { painted: source.painted, wiped: source.wiped };
 		this.painted++;
 	}
 }
