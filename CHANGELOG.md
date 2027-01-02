@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.1 (not released yet)
+## 0.10.1 (2027-01-02)
 
 - Fixed: after a fault in the graphics, a large black box could stay in front of all modules until the next border or a restart. Seen once, on a
   Raspberry Pi 4. The layer of the border is now wiped completely for every picture, so a fault like that is gone with the next one
