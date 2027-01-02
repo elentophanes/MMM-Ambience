@@ -10,6 +10,11 @@ For mirrors with MMM-pages. Without the new parts nothing changes.
 - `preview.html` can show one page: put `&page=2` after the settings in its address. That is for editors that show the page in a frame
 - Fixed: another background came at once, instead of fading in. With a photo, the screen was also too bright for a moment
 
+## 0.10.1 (2027-01-02)
+
+- Fixed: after a fault in the graphics, a large black box could stay in front of all modules until the next border or a restart. Seen once, on a
+  Raspberry Pi 4. The layer of the border is now wiped completely for every picture, so a fault like that is gone with the next one
+
 ## 0.10.0 (2027-01-01)
 
 Three new things, all off until you add them to the settings. Without them nothing changes. The README has the steps, with complete examples.

@@ -209,6 +209,21 @@ test("every border can be drawn on a page without a background, and with it agai
 	}
 });
 
+// A fault in the graphics can leave a canvas black. It has to be gone with the next picture, and not stay in the middle
+test("everything that moves in front of the text is wiped completely for every picture", () => {
+	for (const quality of ["full", "light"]) for (const size of sizes) for (const border of borders) {
+		const page = run({ scene: "winter", border, quality, testDate: "2027-01-20T22:00" }, size);
+		for (const name of quality === "full" ? ["border", "overlay"] : ["front"]) {
+			const context = page.parts[1].layers[name].box.children.filter((child) => child.getContext).at(-1).getContext("2d");
+			for (const time of [6, 7]) {
+				const before = context.wiped;
+				page.steps.get(name).draw(time);
+				assert.ok(context.wiped > before, `${name} with ${border}, ${quality}, ${size}`);
+			}
+		}
+	}
+});
+
 /* ---------- Your own pictures ---------- */
 const plain = { scene: "winter", border: "none", testDate: "2027-01-20T12:00" };
 const photo = "custom/photo.jpg", logo = "custom/logo.svg", files2 = { [photo]: [4000, 3000], [logo]: [300, 100] };
