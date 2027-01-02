@@ -614,6 +614,93 @@ test("the light quality leaves the border or the overlay of its one layer out, b
 	assert.deepEqual(page.parts[1].shown, ["background"]);
 });
 
+// Everything that can be chosen by page, with the scene on page 2
+const byPage = {
+	...north, testDate: "2027-01-20", weather: [1, 4],
+	backgrounds: [{ show: "summer", pages: [3] }, { show: "autumn", pages: [3, 4] }],
+	overlays: [{ show: "confetti", pages: [3] }, { show: "hearts", pages: [4], from: "02-14", to: "02-14" }]
+};
+
+test("a line of overlays or backgrounds, and the weather, can be for some pages", () => {
+	const page = start(byPage);
+	page.send(...weather("rain"));
+	assert.equal(page.scene(), "lake snow");	// no page is known yet, so only what is for all pages
+	for (const [index, expected] of [[0, "lake raindrops"], [1, "lake snow"], [2, "summer confetti"], [3, "autumn raindrops"], [8, "lake snow"], [0, "lake raindrops"]]) {
+		page.send("NEW_PAGE", index);
+		assert.equal(page.scene(), expected, `page ${index + 1}`);
+	}
+	page.send("NEW_PAGE", 3);
+	page.goTo("2027-02-14");	// the dates count too
+	assert.equal(page.scene(), "autumn hearts");
+	page.goTo("2027-01-20");
+	page.send(...weather("day-sunny"));
+	assert.equal(page.scene(), "autumn none");
+	page.send("NEW_PAGE", 1);
+	assert.equal(page.scene(), "lake snow");	// here the calendar counts, and not the dry weather
+	page.send("AMBIENCE_OVERLAY_SET", { overlay: "petals" });	// a message is for all pages
+	for (const index of [0, 1, 2, 3]) {
+		page.send("NEW_PAGE", index);
+		assert.equal(page.scene().split(" ")[1], "petals");
+	}
+	assert.deepEqual([page.log.warn, page.log.error], [[], []]);
+});
+
+test("a line for a page goes before a line for all pages only when it comes first", () => {
+	const all = { show: "confetti" }, second = { show: "hearts", pages: [2] };
+	for (const [overlays, expected] of [[[second, all], "hearts"], [[all, second], "confetti"]]) {
+		const page = start({ ...north, overlays });
+		page.send("NEW_PAGE", 1);
+		assert.equal(page.scene().split(" ")[1], expected);
+		page.send("NEW_PAGE", 0);
+		assert.equal(page.scene().split(" ")[1], "confetti");
+	}
+});
+
+test("one setting for a page is enough to follow the pages, also together with the setting pages", () => {
+	for (const config of [{ overlays: [{ show: "hearts", pages: [2] }] }, { backgrounds: [{ show: "summer", pages: [2] }] }, { weather: [2] }]) {
+		const page = start({ ...north, ...config, testDate: "2027-01-20" });
+		page.send(...weather("rain"));
+		const before = page.scene();
+		page.send("NEW_PAGE", 1);
+		assert.notEqual(page.scene(), before, JSON.stringify(config));
+		page.send("NEW_PAGE", 0);
+		assert.equal(page.scene(), before);
+	}
+	const both = start({ ...byPage, pages: { 3: ["overlay"] } });
+	both.send("NEW_PAGE", 2);
+	assert.deepEqual([both.scene(), both.parts[0].shown], ["summer confetti", ["overlay", "front"]]);
+});
+
+test("the light quality has the overlay of the page too", () => {
+	const page = start({ ...byPage, quality: "light" }), front = () => page.parts[1].wanted.front.overlay.name;
+	page.send("NEW_PAGE", 1);
+	assert.equal(front(), "snow");
+	page.send("NEW_PAGE", 2);
+	assert.equal(front(), "confetti");
+});
+
+test("a wrong list of pages is reported, and its line is skipped", () => {
+	for (const pages of [[], [0], [-1], [1.5], ["1"], [1, null], 1, "1", null, {}, true]) {
+		for (const [name, line] of [["overlays", { show: "hearts", pages }], ["backgrounds", { show: "summer", pages }]]) {
+			const page = start({ ...north, [name]: [line], testDate: "2027-01-20" }, { early: [["NEW_PAGE", 0]] });
+			assert.deepEqual([page.scene(), page.log.error.length], ["lake snow", 1], `${name}: ${JSON.stringify(pages)}`);
+			assert.ok(page.log.error[0].includes("pages has to be"));
+		}
+		if (pages === true) continue;	// that is all pages
+		const page = start({ ...north, weather: pages, testDate: "2027-01-20" }, { early: [["NEW_PAGE", 0], weather("rain")] });
+		assert.deepEqual([page.scene(), page.log.error.length], ["lake snow", 1], `weather: ${JSON.stringify(pages)}`);
+	}
+});
+
+test("something for a page without MMM-pages is reported", () => {
+	const warnings = (config, modules) => start({ ...north, ...config }, { modules }).log.warn.length;
+	for (const config of [{ overlays: [{ show: "hearts", pages: [2] }] }, { backgrounds: [{ show: "summer", pages: [2] }] }, { weather: [1] }]) {
+		assert.equal(warnings(config, ["weather", "MMM-Ambience"]), 1);
+		assert.equal(warnings(config, ["weather", "MMM-pages"]), 0);
+	}
+	assert.equal(warnings({ overlays: [{ show: "hearts" }], weather: true }, ["weather"]), 0);
+});
+
 test("a wrong place in the config is reported", () => {
 	assert.deepEqual(start(north).log, { info: [], warn: [], error: [] });
 	assert.equal(start({}, { positions: ["fullscreen_below", "top_left"] }).log.error.length, 1);

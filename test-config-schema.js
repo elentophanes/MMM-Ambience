@@ -30,7 +30,7 @@ test("the module accepts the values in the schema, and refuses others", () => {
 		Ambience.readSettings();
 		return errors.length === 0;
 	};
-	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => !["backgrounds", "overlays", "pages"].includes(name));	// after it come the settings of the border
+	const own = Object.keys(properties).slice(0, Object.keys(properties).indexOf("speedMeter")).filter((name) => !["backgrounds", "overlays", "pages", "weather"].includes(name));	// after it come the settings of the border
 	for (const name of own) {
 		const { type, minimum, maximum, items } = properties[name], values = type === "boolean" ? [true, false] : properties[name].enum;
 		for (const value of values ?? (items ? items.enum.map((item) => [item]) : [minimum, maximum])) assert.ok(isAccepted(name, value), `${name}: ${value}`);
@@ -103,6 +103,25 @@ test("the module accepts the pages in the schema, and refuses others", () => {
 	for (const page of ["1", "12", "0", "-1", "01", "1.5", "first", ""]) assert.equal(new RegExp(pattern).test(page), Ambience.pageProblem(page, items.enum) === null, page);
 	assert.equal(Ambience.pageProblem("1", []), null);
 	assert.ok(Ambience.pageProblem("1", ["wrong"]));
+});
+
+test("the module accepts the lists of pages in the schema, and refuses others", () => {
+	const { type, minItems, items } = definitions.pageList, { type: kind, minimum } = items;
+	assert.deepEqual([type, minItems, kind, minimum], ["array", 1, "integer", 1]);
+	assert.deepEqual(properties.weather.anyOf, [{ type: "boolean" }, { $ref: "#/definitions/pageList" }]);
+	for (const name of ["overlay", "background"]) assert.equal(definitions[name].properties.pages.$ref, "#/definitions/pageList");
+	const isAccepted = (weather) => {
+		errors.length = 0;
+		Ambience.parts = [{ config: { weather } }];
+		Ambience.readSettings();
+		return errors.length === 0;
+	};
+	for (const value of [true, false, [minimum], [1, 3, 12]]) assert.ok(isAccepted(value), JSON.stringify(value));
+	for (const value of ["wrong", 1, null, [], [minimum - 1], [1.5], ["1"]]) assert.ok(!isAccepted(value), JSON.stringify(value));
+	for (const [problem, show] of [["overlayProblem", "snow"], ["backgroundProblem", "hills"]]) {
+		assert.equal(Ambience[problem]({ show, pages: [minimum, 3] }), null);
+		for (const pages of [[], [minimum - 1], [1.5], ["1"], 1, null]) assert.ok(Ambience[problem]({ show, pages }), JSON.stringify(pages));
+	}
 });
 
 test("the same calendars, borders, countries and moving days", () => {

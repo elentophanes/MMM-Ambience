@@ -148,12 +148,12 @@ All settings go between the braces of `config: { }`, in one of the two entries o
 | `scene` | `"auto"` | `"auto"` follows the calendar. `"christmas"`, `"winter"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` always shows that one |
 | `backgrounds` | `[]` | [Your own backgrounds](#your-own-pictures), such as a photo |
 | `overlays` | `[]` | [Your own overlays](#your-own-overlays), such as confetti at New Year |
-| `weather` | `false` | `true`: [rain and snow that follow the weather](#rain-and-snow-that-follow-the-weather) |
+| `weather` | `false` | `true`: [rain and snow that follow the weather](#rain-and-snow-that-follow-the-weather). `[1]`: only on page 1 |
 | `light` | `"auto"` | For the four seasons. `"auto"` follows the sun. `"day"`, `"dusk"` or `"night"` always shows that one |
 | `display` | `"mirror"` | `"mirror"` or `"screen"`, see above |
 | `quality` | `"auto"` | `"full"`, or `"light"` for a computer without graphics acceleration. `"auto"` finds out which one fits, see [below](#on-a-raspberry-pi-turn-on-graphics-acceleration) |
 | `layers` | `["background", "overlay", "border"]` | Leave one out to turn it off |
-| `pages` | `{}` | With MMM-pages: [a black page, or only the border](#a-black-page-or-only-the-border) |
+| `pages` | `{}` | With MMM-pages: [a black page, or only the border](#a-black-page-or-only-the-border). There is also [something else on each page](#something-else-on-each-page) |
 | `backgroundBrightness` | `1` | 0 to 1 |
 | `borderBrightness` | `1` | 0 to 1 |
 | `snowflakes` | `100` | Fewer is lighter. It also sets how much there is of the other overlays |
@@ -184,6 +184,29 @@ pages: {
   fade out and in at the page change, and frost, blossom and cobwebs start to grow again.
 - It doesn't work for the hidden pages of MMM-pages, because those have a name and no number.
 
+### Something else on each page
+
+Also with MMM-pages, a line in `backgrounds` or `overlays` can be for some pages only, and so can the weather. Add `pages` to the line, with a list of page numbers:
+
+```js
+backgrounds: [
+	{ show: "custom/family.jpg", pages: [2] },	// page 2: your own photo
+	{ show: "none", pages: [3, 4] }	// pages 3 and 4: no background
+],
+overlays: [
+	{ show: "hearts", pages: [2], from: "02-14", to: "02-14" }	// page 2, on 14 February
+],
+weather: [1]	// page 1: rain and snow that follow the weather
+```
+
+- The first page is 1. A line without `pages` is for all pages, and a page without a line of its own shows the scene.
+- The first line that fits is used. So put a line for some pages above a line for all pages.
+- This `pages` is a list inside a line. The [setting `pages`](#a-black-page-or-only-the-border) is another one: it turns layers off. What is off on a page stays off.
+- Pages with the same background and overlay keep them without a change. Otherwise the new one fades in at the page change, which is some more work for the computer.
+- The border is the same on all pages, and so is what another module asks for with a [message](#notifications). Only the border `stars` fades along with
+  another background, because its sky ends where the land begins.
+- All photos are loaded at the start and stay in memory, so a page change doesn't have to wait for them. On a small computer, keep it to a few.
+
 ### Your own overlays
 
 The overlay is what moves in front of the text: `snow`, `petals`, `leaves`, `plumblossom`, `fireworks`, `confetti`,
@@ -209,6 +232,7 @@ There is one overlay at a time.
 | `show` | The overlay, or `"none"` |
 | `from`, `to` | Month and day, or a moving day such as `"easter-1"`. Leave out both for all year |
 | `dark` | `true`: only after dark, by the sun, or by the clock without `lat` and `lon` |
+| `pages` | With MMM-pages: [only on these pages](#something-else-on-each-page), such as `[1, 3]`. Without it, on all pages |
 | `amount` | 0 to 5, a part of `snowflakes`. Without it, 1 |
 | `items` | [Your own pictures and emojis](#your-own-pictures) |
 
@@ -261,6 +285,7 @@ you chose there. If you have one already, only add `weather: true`:
   For snow at Christmas in any weather:
   `overlays: [{ show: "snow", from: "12-24", to: "12-26" }]`.
 - The background and the border still follow the calendar.
+- With MMM-pages, `weather: [1, 3]` follows the weather only on pages 1 and 3. The others follow the calendar. See [something else on each page](#something-else-on-each-page).
 - Light snow is less than 0.5 mm of water in an hour, and heavy snow 2 mm or more. This works with the providers `openmeteo`, `openweathermap`, `smhi` and
   `yr`. The others count another way, so their snow is always normal.
 - The weather module asks for news every 10 minutes, and some providers are behind or have a forecast instead of a measurement. So it can rain
@@ -323,7 +348,7 @@ The first line that fits is used, instead of the background of the scene. The ov
 | Part | What it does |
 |---|---|
 | `show` | Your file, or `"hills"`, `"lake"`, `"spring"`, `"summer"`, `"autumn"` or `"none"` |
-| `from`, `to`, `dark` | The same as for [overlays](#your-own-overlays) |
+| `from`, `to`, `dark`, `pages` | The same as for [overlays](#your-own-overlays) |
 | `brightness` | 0 to 1. Without it, 0.6 for your own file, because text is hard to read on a bright photo, and 1 for the others |
 | `fit` | `"cover"` fills the screen and cuts off the edges. `"contain"` shows the whole photo, with black around it. Without it, `"cover"` |
 | `position` | `"center"`, `"left"`, `"right"`, `"top"` or `"bottom"`: the side of the photo that stays in sight with `"cover"`, or where it goes with `"contain"`. Without it, `"center"` |

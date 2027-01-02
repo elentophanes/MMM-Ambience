@@ -9,7 +9,7 @@ const Ambience = {
 		scene: "auto",	// "auto" follows the calendar. Or always the same one: "christmas", "winter", "spring", "summer", "autumn" or "none"
 		backgrounds: [],	// your own backgrounds, such as { show: "custom/summer.jpg", from: "07-01", to: "07-31" }. The first line that fits is used
 		overlays: [],	// your own overlays, such as { show: "confetti", from: "12-31", to: "01-01" } or { show: "own", items: ["custom/logo.svg"] }
-		weather: false,	// true: rain and snow when MagicMirror's weather module says so, and no snow when it is dry
+		weather: false,	// true: rain and snow when MagicMirror's weather module says so, and no snow when it is dry. [1, 3]: only on these pages
 		light: "auto",	// "auto" follows the sun. Or always "day", "dusk" or "night". Not for Christmas
 		quality: "auto",	// "full", or "light" for a computer without graphics acceleration. "auto" finds out which one fits
 		display: "mirror",	// "mirror": light on black, so a mirror keeps reflecting. "screen": full colour, for a display
@@ -109,6 +109,7 @@ const Ambience = {
 	overrides: { background: null, overlay: null },	// set by a notification
 	weather: null,	// the last news of the weather module: { type, water, time }. water: in mm, or null when it can't be used
 	page: null,	// the page that MMM-pages shows now, from 1. null: not known
+	usesPages: false,	// does a setting depend on the page?
 	timers: {},
 	lastVisit: null,
 
@@ -136,7 +137,7 @@ const Ambience = {
 		}));
 		const between = (low, high) => (value) => this.isBetween(value, low, high);
 		check("scene", (value) => value === "auto" || Object.hasOwn(scenes, value), `one of: auto, ${Object.keys(scenes).join(", ")}`);
-		check("weather", (value) => typeof value === "boolean", "true or false");
+		check("weather", (value) => typeof value === "boolean" || this.isPageList(value), "true, false, or a list of pages, such as [1, 3]");
 		check("light", (value) => ["auto", "day", "dusk", "night"].includes(value), "one of: auto, day, dusk, night");
 		check("quality", (value) => ["auto", "full", "light"].includes(value), "one of: auto, full, light");
 		check("display", (value) => ["mirror", "screen"].includes(value), "\"mirror\" or \"screen\"");
@@ -158,7 +159,7 @@ const Ambience = {
 			const problem = OwnImages.problem(line.show);
 			if (problem) return problem;
 		} else if (!names.includes(line?.show)) return `show has to be your own file, such as "custom/photo.jpg", or one of: ${names.join(", ")}`;
-		const problem = this.lineProblem(line, ["show", "from", "to", "dark", "brightness", "fit", "position"]);
+		const problem = this.lineProblem(line, ["show", "from", "to", "dark", "pages", "brightness", "fit", "position"]);
 		if (problem) return problem;
 		if (line.brightness !== undefined && !this.isBetween(line.brightness, 0, 1)) return "brightness has to be a number from 0 to 1";
 		if (line.fit !== undefined && !isPhoto) return "fit is only for your own file";
@@ -172,7 +173,7 @@ const Ambience = {
 	overlayProblem (line) {
 		const names = [...this.overlays, "own", "none"];
 		if (!names.includes(line?.show)) return `show has to be one of: ${names.join(", ")}`;
-		const problem = this.lineProblem(line, ["show", "amount", "from", "to", "dark", "items", "count", "size", "move", "turn"]);
+		const problem = this.lineProblem(line, ["show", "amount", "from", "to", "dark", "pages", "items", "count", "size", "move", "turn"]);
 		if (problem) return problem;
 		if (line.amount !== undefined && !this.isBetween(line.amount, 0, 5)) return "amount has to be a number from 0 to 5";
 		if (line.items === undefined) {
@@ -199,13 +200,19 @@ const Ambience = {
 		return typeof value === "number" && value >= low && value <= high;
 	},
 
-	// What both kinds of lines have: the dates, "dark", and no parts with another name
+	// Pages of MMM-pages, such as [1, 3]. The first page is 1
+	isPageList (value) {
+		return Array.isArray(value) && value.length > 0 && value.every((page) => Number.isInteger(page) && page >= 1);
+	},
+
+	// What both kinds of lines have: the dates, "dark", the pages, and no parts with another name
 	lineProblem (line, known) {
 		const strange = Object.keys(line).find((key) => !known.includes(key));
 		if (strange) return `unknown "${strange}", use ${known.join(", ")}`;
 		if ((line.from === undefined) !== (line.to === undefined)) return "from and to are needed together";
 		if (line.from !== undefined && [line.from, line.to].some((text) => BordersCalendar.parseDay(text, BordersCalendar.sampleYear) === null)) return "can't read from or to, use for example \"12-31\"";
 		if (line.dark !== undefined && typeof line.dark !== "boolean") return "dark has to be true or false";
+		if (line.pages !== undefined && !this.isPageList(line.pages)) return "pages has to be a list of numbers, such as [1, 3]. The first page is 1";
 		return null;
 	},
 
@@ -258,6 +265,11 @@ const Ambience = {
 		if (this.settings.weather && typeof MM !== "undefined" && !MM.getModules().some(({ name }) => (/weather/i).test(name))) {
 			Log.warn("[MMM-Ambience] The setting weather needs a weather module in the config, such as MagicMirror's own with type: \"current\". Until then the overlay follows the calendar.");
 		}
+		const { pages, weather } = this.settings, named = this.namedPages();
+		this.usesPages = Object.keys(pages).length > 0 || named.length > 0;
+		if (named.length && typeof MM !== "undefined" && !MM.getModules().some(({ name }) => (/pages/i).test(name))) {
+			Log.warn(`[MMM-Ambience] The pages in ${Array.isArray(weather) ? "weather, " : ""}backgrounds or overlays need the module MMM-pages. Without it, what is only for some pages doesn't come.`);
+		}
 		for (const part of this.parts) part.prepare();
 		this.refresh();
 		setInterval(() => this.refresh(), 60 * 1000);
@@ -268,14 +280,21 @@ const Ambience = {
 		if (this.settings.speedMeter) this.startMeter();
 	},
 
+	// The pages that have something of their own in backgrounds, overlays or weather
+	namedPages () {
+		const { backgrounds, overlays, weather } = this.settings;
+		return [...new Set([...backgrounds, ...overlays].flatMap(({ pages }) => pages ?? []).concat(Array.isArray(weather) ? weather : []))];
+	},
+
 	// The line of the schedule for "background" or "overlay" that counts now. A message goes first, then
-	// the setting "backgrounds" or "overlays", then the weather, and then the setting "scene"
-	choose (layer) {
+	// the setting "backgrounds" or "overlays", then the weather, and then the setting "scene".
+	// page: null when it isn't known, and then a line for some pages doesn't count
+	choose (layer, page = this.page) {
 		if (this.overrides[layer]) return this.overrides[layer];
 		const date = this.chooser.now();
-		const own = this.settings[`${layer}s`].find((line) => BordersCalendar.fits(line, date) && (!line.dark || this.chooser.light() === "night") && !this.isBroken(line));
+		const own = this.settings[`${layer}s`].find((line) => (!line.pages || line.pages.includes(page)) && BordersCalendar.fits(line, date) && (!line.dark || this.chooser.light() === "night") && !this.isBroken(line));
 		if (own) return own;
-		const weather = layer === "overlay" ? this.weatherNow() : null;
+		const weather = layer === "overlay" ? this.weatherNow(page) : null;
 		if (weather && weather.show !== "none") return weather;
 		const line = this.chooseScene(layer, date);
 		return weather && line.show === "snow" ? weather : line;	// it is dry, so no snow. Petals and leaves can stay
@@ -291,9 +310,10 @@ const Ambience = {
 		}) ?? { show: "none" };
 	},
 
-	// The overlay that shows the weather of this moment, "none" when it is dry, or null when it isn't known or not asked for
-	weatherNow () {
-		if (!this.settings.weather || !this.weather || performance.now() - this.weather.time > this.weatherHours * 3600 * 1000) return null;
+	// The overlay that shows the weather of this moment, "none" when it is dry, or null when it isn't known or not asked for on this page
+	weatherNow (page) {
+		const { weather } = this.settings, isAsked = Array.isArray(weather) ? weather.includes(page) : weather;
+		if (!isAsked || !this.weather || performance.now() - this.weather.time > this.weatherHours * 3600 * 1000) return null;
 		const { type, water } = this.weather, line = this.weatherOverlays.find(({ names }) => names.test(type)) ?? { show: "none" };
 		if (line.show !== "snow" || line.also || water === null) return line;
 		return { ...line, amount: this.heavySnow.steps.find(({ below }) => water < below).amount };
@@ -331,7 +351,9 @@ const Ambience = {
 		const line = this.choose("background"), overlay = this.choose("overlay"), { show } = line;
 		const isOn = (...names) => this.parts.some((part) => names.some((name) => part.layers[name]));
 		const files = { background: isOn("background") ? this.filesOf(line) : [], overlay: isOn("overlay", "front") ? this.filesOf(overlay) : [] };
-		this.images.need(Object.values(files).flat());
+		// Also those of the other pages, or they would be loaded again at every page change. null: a page without something of its own
+		const others = [null, ...this.namedPages()].flatMap((page) => Object.keys(files).filter((name) => name === "background" ? isOn(name) : isOn(name, "front")).flatMap((name) => this.filesOf(this.choose(name, page))));
+		this.images.need([...new Set([...Object.values(files).flat(), ...others])]);
 		// A layer that still needs a file stays as it is. This function is called again when the file is there
 		const waiting = Object.keys(files).filter((name) => this.images.isLoading(files[name]));
 		if (this.isLight && waiting.includes("overlay")) waiting.push("front");
@@ -372,7 +394,7 @@ const Ambience = {
 	turnTo (index) {
 		if (!Number.isInteger(index) || index < 0 || this.page === index + 1) return;
 		this.page = index + 1;
-		if (this.settings && Object.keys(this.settings.pages).length) this.refresh();
+		if (this.usesPages) this.refresh();
 	},
 
 	// The weather module sends this every 10 minutes or so, and perhaps before this module has started. Its entries for the
@@ -577,11 +599,15 @@ Module.register("MMM-Ambience", {
 			return;
 		}
 		this.setTextColours(true);	// a photo can need other ones than the background before it
-		const { style } = layer.box.lastChild, { opacity } = style;
+		const canvas = layer.box.lastChild, { style } = canvas, { opacity } = style, transition = `opacity ${fadeTime}ms`;
 		style.opacity = 0;
-		style.transition = `opacity ${fadeTime}ms`;
-		setTimeout(() => { style.opacity = opacity; }, 50);
-		setTimeout(() => { for (const canvas of old) canvas.remove(); }, fadeTime + 100);
+		void canvas.offsetWidth;	// asking for it makes the browser note the 0. Otherwise it can start at the end, and there is no fade
+		setTimeout(() => {
+			Object.assign(style, { transition, opacity });
+			// The old one shines through a new one that is dimmed, such as a photo. So it fades out, or the screen would be too bright until it is removed
+			if (Number(opacity) < 1) for (const before of old) Object.assign(before.style, { transition, opacity: 0 });
+		}, 50);
+		setTimeout(() => { for (const before of old) before.remove(); }, fadeTime + 100);
 		if (!this.paused) Ambience.clock.add("background", ...layer.painter);
 	},
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0 (not released yet)
+
+For mirrors with MMM-pages. Without the new parts nothing changes.
+
+- **[Something else on each page](README.md#something-else-on-each-page):** a line in `backgrounds` or `overlays` can have `pages`, such as
+  `backgrounds: [{ show: "custom/family.jpg", pages: [2] }]`. Without it, the line is for all pages
+- `weather: [1]` follows the weather only on page 1. `true` is still all pages
+- `preview.html` can show one page: put `&page=2` after the settings in its address. That is for editors that show the page in a frame
+- Fixed: another background came at once, instead of fading in. With a photo, the screen was also too bright for a moment
+
 ## 0.10.0 (2027-01-01)
 
 Three new things, all off until you add them to the settings. Without them nothing changes. The README has the steps, with complete examples.

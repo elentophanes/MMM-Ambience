@@ -4,7 +4,8 @@
      The date: ?testDate=2027-04-25  or  ?testDate=2026-12-23T22:10&daily=all&calendar=swedish
      The place is Greenwich, unless the address has another one: ?lat=40&lon=-75
      All settings at once, as JSON: #settings={"scene":"winter","overlays":[{"show":"confetti"}]}  This shows exactly those settings,
-     with the defaults of the module and without the buttons. For an editor that has this page in a frame
+     with the defaults of the module and without the buttons. For an editor that has this page in a frame.
+     With &page=2 at the end it is page 2 of MMM-pages, for the settings that depend on the page. Without it, the page isn't known
      For testing: ?speedMeter=true&quality=light, and ?only=below or ?only=above leaves out the other copy of the module -->
 <html lang="en">
 <head>
@@ -70,20 +71,20 @@
 		if (key === "layers") return [key, value.split(",").filter(Boolean)];
 		return [key, ["true", "false"].includes(value) || (value !== "" && !Number.isNaN(Number(value))) ? JSON.parse(value) : value];
 	}));
-	// The settings after #settings=, or null when there are none
-	const readAll = () => {
-		const start = "#settings=";
-		if (!location.hash.startsWith(start)) return null;
+	// The settings after #settings=, or null when there are none. And the page after &page=, from 1, or null
+	const readAddress = (hash) => {
+		const [, text, page] = (/^#settings=(.*?)(?:&page=([1-9]\d{0,3}))?$/s).exec(hash) ?? [];
+		if (text === undefined) return { all: null, page: null };
 		try {
-			const all = JSON.parse(decodeURIComponent(location.hash.slice(start.length)));
-			if (all && typeof all === "object" && !Array.isArray(all)) return all;
+			const all = JSON.parse(decodeURIComponent(text));
+			if (all && typeof all === "object" && !Array.isArray(all)) return { all, page: page ? Number(page) : null };
 			Log.error("The settings in the address have to be one object.");
 		} catch (error) {
 			Log.error("Can't read the settings in the address:", error.message);
 		}
-		return null;
+		return { all: null, page: null };
 	};
-	const all = readAll();
+	const { all, page } = readAddress(location.hash);
 	window.addEventListener("hashchange", () => location.reload());
 	const { only, ...own } = all ?? settings;
 	if (!all) {
@@ -128,6 +129,7 @@
 		copies.push(copy);
 	}
 	const send = (notification, payload) => { for (const copy of copies) copy.notificationReceived(notification, payload); };
+	if (page) send("NEW_PAGE", page - 1);	// as MMM-pages does, which counts from 0. Before the start, so nothing has to fade first
 	send("DOM_OBJECTS_CREATED");
 	const sendWeather = (weatherType, precipitationAmount) => send("WEATHER_UPDATED", { providerName: "openmeteo", currentWeather: { temperature: 8, weatherType, precipitationAmount } });	// the temperature is for the border "weather"
 	sendWeather("day-cloudy");
@@ -282,7 +284,10 @@
 		document.getElementById("date").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 		document.getElementById("time").textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 		const error = errors.length > seen ? ` ${errors.at(-1)}` : "";
-		document.getElementById("status").textContent = `Now: background ${OwnImages.isFile(background) ? "your photo" : background}, overlay ${Ambience.choose("overlay").show}, border ${country ? `${border} ${country}` : border}.${error}`;
+		const { layers, pages } = Ambience.settings, onPage = pages[Ambience.page] ?? layers;
+		const name = (layer, text) => `${layer} ${layers.includes(layer) && onPage.includes(layer) ? text : "off"}`;
+		const parts = [name("background", OwnImages.isFile(background) ? "your photo" : background), name("overlay", Ambience.choose("overlay").show), name("border", country ? `${border} ${country}` : border)];
+		document.getElementById("status").textContent = `Now${page ? ` on page ${page}` : ""}: ${parts.join(", ")}.${error}`;
 	};
 	update();
 	setInterval(update, 250);

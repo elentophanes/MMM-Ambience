@@ -389,9 +389,53 @@ test("your own photo stays away from a black page, and is back at once", () => {
 	assert.ok(keyOf(late, 0, "background").startsWith(photo));
 });
 
+test("photos and items of other pages are loaded once, and a page with the same picture paints nothing", () => {
+	const second = "custom/second.jpg", pictures = { ...files2, [second]: [3000, 4000] };
+	for (const quality of ["full", "light"]) {
+		const layer = quality === "full" ? "overlay" : "front";
+		const page = run({ ...plain, quality, backgrounds: [{ show: photo, pages: [1, 2] }, { show: second, pages: [3] }], overlays: [{ show: "own", items: [logo], pages: [3] }] }, sizes[0], pictures);
+		assert.deepEqual([...page.asked].sort(), [logo, photo, second], "at the start, also for the pages that come later");
+		const now = () => [keyOf(page, 0, "background").split("|")[0], keyOf(page, 1, layer).includes(logo)];
+		for (let round = 0; round < 3; round++) {
+			for (const [number, expected] of [[1, [photo, false]], [2, [photo, false]], [3, [second, true]], [4, ["lake", false]]]) {
+				const before = canvasesOf(page);
+				turn(page, number);
+				assert.deepEqual(now(), expected, `page ${number}`);
+				if (number === 2) assert.deepEqual(canvasesOf(page).map((canvas, i) => canvas === before[i]), before.map(() => true), "the same picture was painted again");
+			}
+		}
+		assert.equal(page.asked.length, 3, "loaded again");
+		assert.equal(page.parts[0].layers.background.box.children.length, 1, "an old background is still there");
+	}
+});
+
+test("the old background fades out under a dimmed one, and stays under a full one", () => {
+	const page = run({ ...plain, quality: "full", backgrounds: [{ show: photo, pages: [1] }, { show: "summer", pages: [2] }, { show: "hills", pages: [3], brightness: 0.4 }] }, sizes[0], files2);
+	for (const [number, isDimmed] of [[1, true], [2, false], [3, true], [1, true], [2, false]]) {
+		const old = only(page), before = old.style.opacity;
+		turn(page, number);
+		assert.notEqual(only(page), old);
+		assert.equal(Number(old.style.opacity), isDimmed ? 0 : Number(before), `page ${number}`);
+	}
+});
+
+test("fast page changes end with the right picture,and nothing of the pages in between", () => {
+	for (const quality of ["full", "light"]) {
+		const page = run({ ...plain, quality, backgrounds: [{ show: photo, pages: [1] }, { show: "none", pages: [2] }, { show: "summer", pages: [3] }], overlays: [{ show: "hearts", pages: [2] }] }, sizes[0], files2);
+		for (const index of [0, 1, 2, 1, 0, 2, 0, 1, 2, 0]) page.send("NEW_PAGE", index);
+		page.work();
+		assert.ok(keyOf(page, 0, "background").startsWith(photo));
+		assert.equal(page.parts[0].layers.background.box.children.length, 1);
+		turn(page, 2);
+		assert.equal(page.parts[0].layers.background.painted, null);
+	}
+});
+
 test("a layer that is off loads no files", () => {
 	const page = run({ ...plain, quality: "full", layers: ["border"], backgrounds: [{ show: photo }], overlays: [{ show: "own", items: [logo] }] }, sizes[0], files2);
 	assert.deepEqual(page.asked, []);
+	const paged = run({ ...plain, quality: "full", layers: ["border"], backgrounds: [{ show: photo, pages: [2] }] }, sizes[0], files2);
+	assert.deepEqual(paged.asked, []);
 });
 
 test("text gets the lighter colours on a photo, also on a mirror", () => {

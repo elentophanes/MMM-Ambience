@@ -38,6 +38,23 @@ test("the preview page loads every file of the module, nothing from the internet
 	}
 });
 
+test("the preview page reads the settings and the page from its address", () => {
+	const [, source] = (/const readAddress = (\(hash\) => \{[\s\S]+?\n\t\});/).exec(read("preview.html").replaceAll("\r", ""));
+	const errors = [], readAddress = new Function("Log", `return ${source}`)({ error: (...parts) => errors.push(parts.join(" ")) });
+	const settings = { overlays: [{ show: "own", items: ["A&page=3"], pages: [2] }] }, text = encodeURIComponent(JSON.stringify(settings));
+	assert.deepEqual(readAddress(`#settings=${text}`), { all: settings, page: null });
+	assert.deepEqual(readAddress(`#settings=${text}&page=2`), { all: settings, page: 2 });
+	assert.deepEqual(readAddress(`#settings=${JSON.stringify(settings)}&page=12`), { all: settings, page: 12 });	// typed by hand
+	for (const hash of ["", "#", "#page=2", "#other"]) assert.deepEqual(readAddress(hash), { all: null, page: null }, hash);
+	assert.deepEqual(errors, []);
+	for (const wrong of ["{}&page=0", "{}&page=-1", "{}&page=1.5", "{}&page=two", "{}&page=", "[]", "null", "{", "%"]) {
+		errors.length = 0;
+		assert.deepEqual(readAddress(`#settings=${wrong}`), { all: null, page: null }, wrong);
+		assert.equal(errors.length, 1, wrong);
+	}
+	assert.match(read("preview.html"), /if \(page\) send\("NEW_PAGE", page - 1\);[^\n]*\r?\n\tsend\("DOM_OBJECTS_CREATED"\);/);
+});
+
 test("the overview in the README has every background, border and overlay, and counts them right", () => {
 	const [, section] = (/## What is in it\n([\s\S]+?)\n## /).exec(read("README.md").replaceAll("\r", ""));
 	const rows = [...section.matchAll(/^\| (.+?) \| (\d+) \| (.+) \|$/gm)].map(([, part, number, names]) => ({ part, number: Number(number), names }));
