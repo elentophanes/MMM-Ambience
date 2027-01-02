@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 (not released yet)
+## 0.11.0 (2027-01-02)
 
 For mirrors with MMM-pages. Without the new parts nothing changes.
 
