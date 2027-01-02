@@ -739,15 +739,17 @@ Module.register("MMM-Ambience", {
 		const context = this.newLayerCanvas("border", Ambience.settings.renderScale);
 		const painter = createBorder(name, still, width, height, chooser.options(border));
 		if (name === "fireflies" && skyline) still.clearRect(width - 82, 0, 82, 80);	// its moon
-		else if (skyline) {
-			this.fadeBelowSky(still, height * skyline);
-			this.clipToSky(context, height * skyline);
-		}
+		else if (skyline) this.fadeBelowSky(still, height * skyline);
 		let begin = null;
 		return [painter.fps, (time) => {
 			begin ??= time;
-			for (const edge of this.edges(110)) context.clearRect(...edge);
+			// Wipe everything, also the middle, where a border never draws. A fault in the graphics can make the canvas black,
+			// and with only the edges wiped, the middle stayed black: a large box in front of all modules
+			context.clearRect(0, 0, width, height);
+			context.save();
+			if (name === "stars" && skyline) this.clipToSky(context, height * skyline);	// after the wiping, or that would stop at the skyline
 			painter.draw(context, time, chooser.state(border, time - begin));
+			context.restore();
 		}];
 	},
 

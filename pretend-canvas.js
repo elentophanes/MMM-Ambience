@@ -46,7 +46,7 @@ const properties = {	// the value at the start, and what is allowed
 
 class Context {
 	constructor (canvas) {
-		Object.assign(this, { canvas, painted: 0, mayCopyNothing: false, saved: [], matrix: [1, 0, 0, 1, 0, 0] });
+		Object.assign(this, { canvas, painted: 0, wiped: 0, isClipped: false, mayCopyNothing: false, saved: [], matrix: [1, 0, 0, 1, 0, 0] });
 		for (const [name, [value]] of Object.entries(properties)) this[name] = value;
 	}
 
@@ -56,7 +56,7 @@ class Context {
 	}
 
 	save () {
-		this.saved.push(Object.fromEntries([...Object.keys(properties), "matrix"].map((name) => [name, this[name]])));
+		this.saved.push(Object.fromEntries([...Object.keys(properties), "matrix", "isClipped"].map((name) => [name, this[name]])));
 	}
 
 	restore () {
@@ -80,7 +80,7 @@ class Context {
 	}
 
 	fill (...values) { this.pathOrRule("fill", values); this.painted++; }
-	clip (...values) { this.pathOrRule("clip", values); }
+	clip (...values) { this.pathOrRule("clip", values); this.isClipped = true; }
 	stroke (...values) { this.pathOrRule("stroke", values); this.painted++; }
 
 	createLinearGradient (...values) { numbers("createLinearGradient", values, 4); return new Gradient(); }
@@ -99,6 +99,12 @@ class Context {
 		numbers("putImageData", values, 2);
 		if (!image.data.every((value) => value >= 0 && value <= 255.01)) fail("putImageData() with something that isn't a number from 0 to 255");
 		this.painted++;
+	}
+
+	// Does this clearRect() reach every corner of the canvas? A pixel of slack, for the rounding of the size
+	wipesAll (x, y, width, height) {
+		const [a, b, c, d, e, f] = this.matrix;
+		return !this.isClipped && b === 0 && c === 0 && a * x + e <= 0 && d * y + f <= 0 && a * (x + width) + e >= this.canvas.width - 1 && d * (y + height) + f >= this.canvas.height - 1;
 	}
 
 	measureText (value) { return { width: String(value).length * parseFloat(this.font) / 2 }; }	// about right for letters
@@ -129,6 +135,7 @@ for (const [name, [count, ...radii]] of Object.entries(simple)) {
 		numbers(name, values, count);
 		for (const i of radii) if (values[i] < 0) fail(`${name}() with a radius below 0: ${values.join(", ")}`);
 		if (name === "fillRect" || name === "strokeRect") this.painted++;
+		if (name === "clearRect" && this.wipesAll(...values)) this.wiped++;
 	};
 }
 
