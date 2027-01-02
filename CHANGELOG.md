@@ -9,6 +9,7 @@ For mirrors with MMM-pages. Without the new parts nothing changes.
 - `weather: [1]` follows the weather only on page 1. `true` is still all pages
 - `preview.html` can show one page: put `&page=2` after the settings in its address. That is for editors that show the page in a frame
 - Fixed: another background came at once, instead of fading in. With a photo, the screen was also too bright for a moment
+- Fixed: with `weather` and the provider `openmeteo`, heavy snow could be light in its first hour
 
 ## 0.10.1 (2027-01-02)
 

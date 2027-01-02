@@ -270,6 +270,9 @@ test("light and heavy snow, by the amount of a provider that gives it for an hou
 	// An amount that isn't there, is no number, or is of a whole day
 	for (const wrong of [undefined, null, "5", -1, NaN, Infinity]) assert.equal(amountOf("openmeteo", wrong), 1, String(wrong));
 	for (const provider of ["weatherflow", "weatherapi", undefined]) assert.equal(amountOf(provider, 5), 1, provider);
+	// Open-Meteo's amount is of the hour before, so it can still be 0 when heavy snow begins. Its name "snow" is only for heavy snow
+	for (const amount of [0, 0.6, 5, undefined]) assert.equal(amountOf("openmeteo", amount, { type: "snow" }), 1.6, String(amount));
+	assert.deepEqual(["openweathermap", "smhi", "yr"].map((provider) => amountOf(provider, 0, { type: "snow" })), [0.4, 0.4, 0.4]);
 	// In inches: 0.01 is 0.25 mm, and 0.1 is 2.54 mm
 	assert.deepEqual([0.01, 0.04, 0.1].map((inch) => amountOf("openmeteo", inch, { units: "imperial" })), [0.4, 1, 1.6]);
 	// Rain and sleet keep the amount of their name

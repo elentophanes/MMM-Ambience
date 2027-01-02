@@ -287,7 +287,8 @@ you chose there. If you have one already, only add `weather: true`:
 - The background and the border still follow the calendar.
 - With MMM-pages, `weather: [1, 3]` follows the weather only on pages 1 and 3. The others follow the calendar. See [something else on each page](#something-else-on-each-page).
 - Light snow is less than 0.5 mm of water in an hour, and heavy snow 2 mm or more. This works with the providers `openmeteo`, `openweathermap`, `smhi` and
-  `yr`. The others count another way, so their snow is always normal.
+  `yr`. The others count another way, so their snow is always normal. The amount of `openmeteo` is of the hour before, so there heavy snow is
+  recognised by its name, and normal snow can be light in its first hour.
 - The weather module asks for news every 10 minutes, and some providers are behind or have a forecast instead of a measurement. So it can rain
   outside before it rains on the mirror.
 - After a start, and after 3 hours without news, the overlay follows the calendar until the weather is known.

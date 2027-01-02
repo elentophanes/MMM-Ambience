@@ -92,8 +92,9 @@ const Ambience = {
 		{ names: /rain|storm|hail/, show: "raindrops" }
 	],
 	// Light, normal and heavy snow, by the precipitation in mm of water. Only of the providers that give it for about one hour: others
-	// count the whole day, or the thickness of the snow. Their names don't say how heavy it is either, so there it is normal
-	heavySnow: { providers: ["openmeteo", "openweathermap", "smhi", "yr"], steps: [{ below: 0.5, amount: 0.4 }, { below: 2, amount: 1 }, { below: Infinity, amount: 1.6 }] },
+	// count the whole day, or the thickness of the snow. Their names don't say how heavy it is either, so there it is normal.
+	// names: the one that a provider only uses for heavy snow. Open-Meteo's amount is of the hour before, so it is still 0 when the snow begins
+	heavySnow: { providers: ["openmeteo", "openweathermap", "smhi", "yr"], names: { openmeteo: "snow" }, steps: [{ below: 0.5, amount: 0.4 }, { below: 2, amount: 1 }, { below: Infinity, amount: 1.6 }] },
 	weatherHours: 3,	// after this time without news the weather isn't known any more
 	places: { fullscreen_below: ["background"], fullscreen_above: ["border", "overlay"] },	// the last one is in front
 	// The light quality. Without graphics acceleration every see-through canvas over the whole screen costs a lot, so the
@@ -107,7 +108,7 @@ const Ambience = {
 	chooser: null,
 	images: null,	// your own pictures
 	overrides: { background: null, overlay: null },	// set by a notification
-	weather: null,	// the last news of the weather module: { type, water, time }. water: in mm, or null when it can't be used
+	weather: null,	// the last news of the weather module: { type, water, isHeavy, time }. water: in mm, or null when it can't be used
 	page: null,	// the page that MMM-pages shows now, from 1. null: not known
 	usesPages: false,	// does a setting depend on the page?
 	timers: {},
@@ -314,7 +315,8 @@ const Ambience = {
 	weatherNow (page) {
 		const { weather } = this.settings, isAsked = Array.isArray(weather) ? weather.includes(page) : weather;
 		if (!isAsked || !this.weather || performance.now() - this.weather.time > this.weatherHours * 3600 * 1000) return null;
-		const { type, water } = this.weather, line = this.weatherOverlays.find(({ names }) => names.test(type)) ?? { show: "none" };
+		const { type, water, isHeavy } = this.weather, line = this.weatherOverlays.find(({ names }) => names.test(type)) ?? { show: "none" };
+		if (isHeavy) return { ...line, amount: this.heavySnow.steps.at(-1).amount };
 		if (line.show !== "snow" || line.also || water === null) return line;
 		return { ...line, amount: this.heavySnow.steps.find(({ below }) => water < below).amount };
 	},
@@ -404,7 +406,8 @@ const Ambience = {
 		const { weatherType: type, precipitationAmount: amount } = currentWeather;
 		const isInch = typeof config !== "undefined" && config.units === "imperial";	// then the weather module has changed it to inches
 		const water = this.heavySnow.providers.includes(providerName) && this.isBetween(amount, 0, 1000) ? amount * (isInch ? 25.4 : 1) : null;
-		this.weather = typeof type === "string" && type ? { type, water, time: performance.now() } : null;
+		const isHeavy = typeof providerName === "string" && Object.hasOwn(this.heavySnow.names, providerName) && this.heavySnow.names[providerName] === type;
+		this.weather = typeof type === "string" && type ? { type, water, isHeavy, time: performance.now() } : null;
 		if (this.settings?.weather) this.refresh();
 	},
 
